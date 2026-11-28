@@ -15,6 +15,8 @@ export interface HeroAccountStats extends HeroAccountEntry {
   net: number;
   dailyAvg: number;
   dailyAvgNonRecurring: number;
+  remainingDays: number;
+  dailySpendToZero: number | null;
 }
 
 interface RawAccountAccumulator extends HeroAccountEntry {
@@ -46,24 +48,44 @@ export const computeHeroAccountStats = (
   showAllTime: boolean,
   currentMonth: string,
   datePeriod: DatePeriod,
+  now: Date = new Date(),
 ): HeroAccountStats[] => {
   const { start, end } = getDateRange(currentMonth, datePeriod);
   const dataSource = showAllTime
     ? allTransactions
     : (allTransactions || []).filter((t) => isDateInRange(t.date, start, end));
-  const now = new Date();
+  const msPerDay = 1000 * 60 * 60 * 24;
 
   let monthlyDivisor: number;
   if (now >= start && now <= end) {
     monthlyDivisor = Math.ceil(
-      Math.abs(now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+      Math.abs(now.getTime() - start.getTime()) / msPerDay,
     );
   } else {
     monthlyDivisor = Math.ceil(
-      Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+      Math.abs(end.getTime() - start.getTime()) / msPerDay,
     );
   }
   monthlyDivisor = Math.max(1, monthlyDivisor || 1);
+
+  let remainingDays = 0;
+  if (!showAllTime && now <= end) {
+    const anchor = now < start ? start : now;
+    const anchorDayUtc = Date.UTC(
+      anchor.getFullYear(),
+      anchor.getMonth(),
+      anchor.getDate(),
+    );
+    const endDayUtc = Date.UTC(
+      end.getFullYear(),
+      end.getMonth(),
+      end.getDate(),
+    );
+    remainingDays = Math.max(
+      1,
+      Math.floor((endDayUtc - anchorDayUtc) / msPerDay) + 1,
+    );
+  }
 
   const statsMap = new Map<string, RawAccountAccumulator>();
   accList.forEach((acc) => {
@@ -129,11 +151,21 @@ export const computeHeroAccountStats = (
       }
     }
 
+    const isAllAccounts = acc.name === "All Accounts";
+    const dailySpendToZero =
+      isAllAccounts && !showAllTime && remainingDays > 0
+        ? net > 0
+          ? net / remainingDays
+          : 0
+        : null;
+
     return {
       ...s,
       net,
       dailyAvg: s.expenses / divisor,
       dailyAvgNonRecurring: s.nonRecurringExpenses / divisor,
+      remainingDays: isAllAccounts ? remainingDays : 0,
+      dailySpendToZero,
     };
   });
 };

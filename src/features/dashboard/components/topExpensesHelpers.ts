@@ -68,8 +68,8 @@ export const computeCategoryTargets = (
       };
     })
     .sort((a, b) => {
-      if (b.target !== a.target) return b.target - a.target;
       if (b.spent !== a.spent) return b.spent - a.spent;
+      if (b.target !== a.target) return b.target - a.target;
       return a.category.localeCompare(b.category);
     });
 };

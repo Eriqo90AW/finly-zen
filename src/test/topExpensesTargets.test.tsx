@@ -46,6 +46,39 @@ describe("Category targets header total", () => {
     expect(screen.getByText(formatRupiah(4_400_000))).toBeTruthy();
   });
 
+  it("sorts Category Targets by highest spent first, then highest target, then name", () => {
+    setState("budgets", [
+      { category: "Food", limit: 3_000_000 },
+      { category: "Transport", limit: 500_000 },
+      { category: "Shopping", limit: 1_200_000 },
+      { category: "Cash", limit: 800_000 },
+      { category: "Entertainment", limit: 800_000 },
+    ]);
+
+    const { container } = render(() => (
+      <TopExpensesAndTargetsCard
+        transactions={[
+          expense("Food", 150_000),
+          expense("Transport", 600_000),
+          expense("Shopping", 300_000),
+        ]}
+        loading={false}
+      />
+    ));
+
+    const categoryLabels = [
+      ...container.querySelectorAll("span.font-semibold.text-forest.text-xs.truncate"),
+    ].map((el) => el.textContent);
+
+    expect(categoryLabels).toEqual([
+      "Transport",
+      "Shopping",
+      "Food",
+      "Cash",
+      "Entertainment",
+    ]);
+  });
+
   it("ranks every expense, highlights the first three, and clips the rest", () => {
     setState("budgets", []);
     const { container } = render(() => (
