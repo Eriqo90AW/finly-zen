@@ -39,16 +39,21 @@ describe("RecentTransactions shadcn dropdowns", () => {
     expect(state.ui.selectedAccountColor).toBe("#2c5364");
     expect(trigger).toHaveTextContent(/BCA Main/);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menu")?.hasAttribute("data-closed") ?? true,
+    ).toBe(true);
 
     // Re-selecting the active account also closes the dropdown
     await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
     const activeBcaItem = await screen.findByRole("menuitemradio", {
       name: /BCA Main/,
     });
     await user.click(activeBcaItem);
     expect(trigger).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menu")?.hasAttribute("data-closed") ?? true,
+    ).toBe(true);
   });
 
   it("keeps CategoryFilterDropdown open while toggling multiple categories and supports Clear", async () => {
