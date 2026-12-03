@@ -70,21 +70,12 @@ export const computeHeroAccountStats = (
 
   let remainingDays = 0;
   if (!showAllTime && now <= end) {
-    const anchor = now < start ? start : now;
-    const anchorDayUtc = Date.UTC(
-      anchor.getFullYear(),
-      anchor.getMonth(),
-      anchor.getDate(),
-    );
-    const endDayUtc = Date.UTC(
-      end.getFullYear(),
-      end.getMonth(),
-      end.getDate(),
-    );
-    remainingDays = Math.max(
-      1,
-      Math.floor((endDayUtc - anchorDayUtc) / msPerDay) + 1,
-    );
+    const futurePeriod = now < start;
+    const anchor = futurePeriod ? start : now;
+    const anchorDayUtc = Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+    const endDayUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+    // Active periods count tomorrow through closing day. Future periods include their first day.
+    remainingDays = Math.max(0, (endDayUtc - anchorDayUtc) / msPerDay + Number(futurePeriod));
   }
 
   const statsMap = new Map<string, RawAccountAccumulator>();

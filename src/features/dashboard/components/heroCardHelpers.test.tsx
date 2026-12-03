@@ -23,7 +23,7 @@ const makeTx = (overrides: Partial<Transaction>): Transaction => ({
 });
 
 describe("computeHeroAccountStats dailySpendToZero", () => {
-  it("calculates inclusive remaining days and daily spend to zero on All Accounts only", () => {
+  it("calculates spending from tomorrow on All Accounts only", () => {
     const transactions = [
       makeTx({
         id: "inc-1",
@@ -43,7 +43,7 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
     ];
     const accounts = deriveHeroAccounts(transactions);
     const currentMonth = new Date(2026, 10, 1, 12, 0, 0).toISOString();
-    // Nov 11 through Nov 30 inclusive = 20 remaining days
+    // Nov 12 through Nov 30 inclusive = 19 remaining days
     const now = new Date(2026, 10, 11, 8, 30, 0);
 
     const stats = computeHeroAccountStats(transactions, accounts, false, currentMonth, "1-30", now);
@@ -53,15 +53,15 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
 
     expect(allAccounts.name).toBe("All Accounts");
     expect(allAccounts.net).toBe(9_000_000);
-    expect(allAccounts.remainingDays).toBe(20);
-    expect(allAccounts.dailySpendToZero).toBe(450_000);
+    expect(allAccounts.remainingDays).toBe(19);
+    expect(allAccounts.dailySpendToZero).toBe(9_000_000 / 19);
 
     expect(bca.name).toBe("BCA");
     expect(bca.remainingDays).toBe(0);
     expect(bca.dailySpendToZero).toBeNull();
   });
 
-  it("handles cross-month 21-20 periods and the final day of a period", () => {
+  it("counts tomorrow through the closing date of a 21-20 period", () => {
     const transactions = [
       makeTx({
         id: "inc-1",
@@ -81,10 +81,21 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
       false,
       currentMonth,
       "21-20",
-      new Date(2026, 10, 29, 4, 46, 0),
+      new Date(2026, 11, 3, 20, 48, 0),
     );
-    expect(midPeriod[0].remainingDays).toBe(22);
-    expect(midPeriod[0].dailySpendToZero).toBe(100_000);
+    expect(midPeriod[0].remainingDays).toBe(17);
+    expect(midPeriod[0].dailySpendToZero).toBe(2_200_000 / 17);
+
+    const dayBeforeClosing = computeHeroAccountStats(
+      transactions,
+      accounts,
+      false,
+      currentMonth,
+      "21-20",
+      new Date(2026, 11, 19, 22),
+    );
+    expect(dayBeforeClosing[0].remainingDays).toBe(1);
+    expect(dayBeforeClosing[0].dailySpendToZero).toBe(2_200_000);
 
     const lastDay = computeHeroAccountStats(
       transactions,
@@ -94,20 +105,20 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
       "21-20",
       new Date(2026, 11, 20, 22, 0, 0),
     );
-    expect(lastDay[0].remainingDays).toBe(1);
-    expect(lastDay[0].dailySpendToZero).toBe(2_200_000);
+    expect(lastDay[0].remainingDays).toBe(0);
+    expect(lastDay[0].dailySpendToZero).toBeNull();
   });
 
-  it("counts the current day across local midnight and daylight-saving changes", () => {
+  it("excludes today across local midnight and daylight-saving changes", () => {
     const accounts = deriveHeroAccounts([]);
     const month = new Date(2026, 2, 1, 12).toISOString();
     const count = (day: number, hour: number) =>
       computeHeroAccountStats([], accounts, false, month, "1-30", new Date(2026, 2, day, hour))[0]
         .remainingDays;
-    expect(count(7, 23)).toBe(25);
-    expect(count(8, 0)).toBe(24);
-    expect(count(8, 23)).toBe(24);
-    expect(count(9, 0)).toBe(23);
+    expect(count(7, 23)).toBe(24);
+    expect(count(8, 0)).toBe(23);
+    expect(count(8, 23)).toBe(23);
+    expect(count(9, 0)).toBe(22);
   });
 
   it("clamps dailySpendToZero to 0 when All Accounts net balance is non-positive", () => {
@@ -131,7 +142,7 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
       new Date(2026, 10, 21, 9, 0, 0),
     );
 
-    expect(stats[0].remainingDays).toBe(10);
+    expect(stats[0].remainingDays).toBe(9);
     expect(stats[0].dailySpendToZero).toBe(0);
   });
 
