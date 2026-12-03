@@ -46,14 +46,7 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
     // Nov 11 through Nov 30 inclusive = 20 remaining days
     const now = new Date(2026, 10, 11, 8, 30, 0);
 
-    const stats = computeHeroAccountStats(
-      transactions,
-      accounts,
-      false,
-      currentMonth,
-      "1-30",
-      now,
-    );
+    const stats = computeHeroAccountStats(transactions, accounts, false, currentMonth, "1-30", now);
 
     const allAccounts = stats[0];
     const bca = stats[1];
@@ -103,6 +96,18 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
     );
     expect(lastDay[0].remainingDays).toBe(1);
     expect(lastDay[0].dailySpendToZero).toBe(2_200_000);
+  });
+
+  it("counts the current day across local midnight and daylight-saving changes", () => {
+    const accounts = deriveHeroAccounts([]);
+    const month = new Date(2026, 2, 1, 12).toISOString();
+    const count = (day: number, hour: number) =>
+      computeHeroAccountStats([], accounts, false, month, "1-30", new Date(2026, 2, day, hour))[0]
+        .remainingDays;
+    expect(count(7, 23)).toBe(25);
+    expect(count(8, 0)).toBe(24);
+    expect(count(8, 23)).toBe(24);
+    expect(count(9, 0)).toBe(23);
   });
 
   it("clamps dailySpendToZero to 0 when All Accounts net balance is non-positive", () => {
@@ -195,11 +200,7 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
 
   it("renders Daily Spend Left on All Accounts during an active period", () => {
     render(() => (
-      <HeroAccountSlide
-        stats={baseStats}
-        displayValue={baseStats.net}
-        showAllTime={false}
-      />
+      <HeroAccountSlide stats={baseStats} displayValue={baseStats.net} showAllTime={false} />
     ));
 
     expect(screen.getByText("Daily Spend Left")).toBeTruthy();
@@ -231,11 +232,7 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     unmount();
 
     const { unmount: unmountAllTime } = render(() => (
-      <HeroAccountSlide
-        stats={baseStats}
-        displayValue={baseStats.net}
-        showAllTime={true}
-      />
+      <HeroAccountSlide stats={baseStats} displayValue={baseStats.net} showAllTime={true} />
     ));
     expect(screen.queryByText("Daily Spend Left")).toBeNull();
     unmountAllTime();

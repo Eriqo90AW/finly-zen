@@ -5,19 +5,31 @@ import {
   For,
   Show,
   onCleanup,
+  onMount,
   untrack,
 } from "solid-js";
 import { state, toggleShowAllTime, setSelectedAccount } from "../../../store";
 import { HeroAccountSlide } from "./HeroAccountSlide";
-import {
-  computeHeroAccountStats,
-  deriveHeroAccounts,
-} from "./heroCardHelpers";
+import { computeHeroAccountStats, deriveHeroAccounts } from "./heroCardHelpers";
 import type { HeroCardProps } from "../../../types";
 
 export const HeroCard = (props: HeroCardProps) => {
   const [activeIndex, setActiveIndex] = createSignal(0);
   const [displayTotal, setDisplayTotal] = createSignal(0);
+
+  const [today, setToday] = createSignal(new Date());
+  onMount(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const refreshAtMidnight = () => {
+      const now = new Date();
+      setToday(now);
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      timer = setTimeout(refreshAtMidnight, midnight.getTime() - now.getTime());
+    };
+    refreshAtMidnight();
+    onCleanup(() => clearTimeout(timer));
+  });
 
   const accounts = createMemo(() => deriveHeroAccounts(props.allTransactions));
 
@@ -57,12 +69,11 @@ export const HeroCard = (props: HeroCardProps) => {
       state.ui.showAllTime,
       state.ui.currentMonth,
       state.ui.datePeriod,
+      today(),
     ),
   );
 
-  const activeStats = createMemo(
-    () => allStats()[activeIndex()] || allStats()[0],
-  );
+  const activeStats = createMemo(() => allStats()[activeIndex()] || allStats()[0]);
 
   // Count up animation for the active big numeral
   createEffect(() => {
@@ -167,9 +178,7 @@ export const HeroCard = (props: HeroCardProps) => {
           type="button"
           onClick={toggleShowAllTime}
           class={`cursor-pointer text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all duration-300 ${
-            state.ui.showAllTime
-              ? "text-forest font-black"
-              : "text-forest/40 hover:text-forest/60"
+            state.ui.showAllTime ? "text-forest font-black" : "text-forest/40 hover:text-forest/60"
           }`}
         >
           {state.ui.showAllTime ? "All Time" : "This Month"}
@@ -216,9 +225,7 @@ export const HeroCard = (props: HeroCardProps) => {
             {(stats, index) => (
               <HeroAccountSlide
                 stats={stats}
-                displayValue={
-                  index() === activeIndex() ? displayTotal() : stats.net
-                }
+                displayValue={index() === activeIndex() ? displayTotal() : stats.net}
                 showAllTime={state.ui.showAllTime}
               />
             )}
@@ -234,9 +241,7 @@ export const HeroCard = (props: HeroCardProps) => {
               type="button"
               onClick={() => setActiveIndex(index())}
               class={`w-1.5 h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                index() === activeIndex()
-                  ? "bg-forest w-4"
-                  : "bg-forest/20 hover:bg-forest/40"
+                index() === activeIndex() ? "bg-forest w-4" : "bg-forest/20 hover:bg-forest/40"
               }`}
             />
           )}

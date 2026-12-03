@@ -1,10 +1,11 @@
 import { useLocation, useParams } from "@solidjs/router";
-import { Show, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { setState, state } from "../../store";
 import { portfolioState } from "../../store/portfolioStore";
 import { currentStockData } from "../../store/stockContext";
 import type { MarketStatus } from "../../types";
 import { getMarketStatus } from "../../utils/marketTime";
+import MonthPicker from "./MonthPicker";
 import SearchBar from "./SearchBar";
 import { TopBarDateControlsDesktop, TopBarDateControlsMobile } from "./TopBarDateControls";
 import {
@@ -49,6 +50,15 @@ const TopBar = (props: TopBarProps) => {
 
   const [marketStatus, setMarketStatus] = createSignal<MarketStatus>(getMarketStatus());
   const [wibTime, setWibTime] = createSignal(getWibDateTime());
+
+  const [pickerTrigger, setPickerTrigger] = createSignal<HTMLButtonElement>();
+  createEffect(
+    on(
+      () => location.pathname,
+      () => setPickerTrigger(undefined),
+      { defer: true },
+    ),
+  );
 
   let timer: ReturnType<typeof setInterval> | undefined;
   onMount(() => {
@@ -118,7 +128,13 @@ const TopBar = (props: TopBarProps) => {
             >
               <Show
                 when={isPortfolioPage()}
-                fallback={<TopBarDateControlsDesktop formattedDate={formattedDate} />}
+                fallback={
+                  <TopBarDateControlsDesktop
+                    formattedDate={formattedDate}
+                    pickerOpen={!!pickerTrigger()}
+                    onOpenPicker={setPickerTrigger}
+                  />
+                }
               >
                 <TopBarPortfolioControlsDesktop
                   wibTime={wibTime}
@@ -164,12 +180,19 @@ const TopBar = (props: TopBarProps) => {
         >
           <Show
             when={isPortfolioPage()}
-            fallback={<TopBarDateControlsMobile formattedDate={formattedDate} />}
+            fallback={
+              <TopBarDateControlsMobile
+                formattedDate={formattedDate}
+                pickerOpen={!!pickerTrigger()}
+                onOpenPicker={setPickerTrigger}
+              />
+            }
           >
             <TopBarPortfolioControlsMobile wibTime={wibTime} />
           </Show>
         </Show>
       </div>
+      <MonthPicker trigger={pickerTrigger()} onClose={() => setPickerTrigger(undefined)} />
     </header>
   );
 };

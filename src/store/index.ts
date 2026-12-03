@@ -102,21 +102,19 @@ export const updateGoal = (id: string, amount: number) => {
   );
 };
 
-export const nextMonth = () => {
-  setState("ui", "currentMonth", (m) => {
-    const d = new Date(m);
-    d.setMonth(d.getMonth() + 1);
-    return d.toISOString();
-  });
+export const selectMonth = (year: number, month: number) => {
+  const date = new Date(2000, 0, 1);
+  date.setFullYear(year, month, 1);
+  setState("ui", "currentMonth", date.toISOString());
 };
 
-export const prevMonth = () => {
-  setState("ui", "currentMonth", (m) => {
-    const d = new Date(m);
-    d.setMonth(d.getMonth() - 1);
-    return d.toISOString();
-  });
+const shiftMonth = (offset: number) => {
+  const month = new Date(state.ui.currentMonth);
+  selectMonth(month.getFullYear(), month.getMonth() + offset);
 };
+
+export const nextMonth = () => shiftMonth(1);
+export const prevMonth = () => shiftMonth(-1);
 
 export const toggleShowAllTime = () => {
   setState("ui", "showAllTime", (s) => !s);

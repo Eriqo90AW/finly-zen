@@ -1,11 +1,8 @@
 import { render, screen } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setState, state } from "../../store";
-import {
-  TopBarDateControlsDesktop,
-  TopBarDateControlsMobile,
-} from "./TopBarDateControls";
+import { TopBarDateControlsDesktop, TopBarDateControlsMobile } from "./TopBarDateControls";
 
 describe("TopBarDateControls", () => {
   beforeEach(() => {
@@ -15,17 +12,24 @@ describe("TopBarDateControls", () => {
 
   it("renders the desktop period dropdown with resolved date ranges and updates datePeriod", async () => {
     const user = userEvent.setup();
+    const openPicker = vi.fn();
     const { container } = render(() => (
-      <TopBarDateControlsDesktop formattedDate={() => "November 2026"} />
+      <TopBarDateControlsDesktop
+        formattedDate={() => "November 2026"}
+        pickerOpen={false}
+        onOpenPicker={openPicker}
+      />
     ));
 
     expect(container.querySelector("select")).toBeNull();
 
+    const month = screen.getByRole("button", { name: "November 2026" });
+    await user.click(month);
+    expect(openPicker).toHaveBeenCalledWith(month);
+
     const trigger = screen.getByRole("button", { name: /Select date period/i });
     expect(trigger).toHaveTextContent("1 - 30");
-    expect(trigger.querySelector("svg.lucide-calendar-range")).toHaveClass(
-      "[&_rect]:fill-forest",
-    );
+    expect(trigger.querySelector("svg.lucide-calendar-range")).toHaveClass("[&_rect]:fill-forest");
 
     await user.click(trigger);
 
@@ -42,15 +46,22 @@ describe("TopBarDateControls", () => {
 
   it("renders the compact mobile period dropdown and switches to 25-25", async () => {
     const user = userEvent.setup();
+    const openPicker = vi.fn();
     render(() => (
-      <TopBarDateControlsMobile formattedDate={() => "November 2026"} />
+      <TopBarDateControlsMobile
+        formattedDate={() => "November 2026"}
+        pickerOpen={false}
+        onOpenPicker={openPicker}
+      />
     ));
+
+    const month = screen.getByRole("button", { name: "November 2026" });
+    await user.click(month);
+    expect(openPicker).toHaveBeenCalledWith(month);
 
     const trigger = screen.getByRole("button", { name: /Select date period/i });
     expect(trigger).toHaveTextContent("1 - 30");
-    expect(trigger.querySelector("svg.lucide-calendar-range")).toHaveClass(
-      "[&_rect]:fill-forest",
-    );
+    expect(trigger.querySelector("svg.lucide-calendar-range")).toHaveClass("[&_rect]:fill-forest");
 
     await user.click(trigger);
 

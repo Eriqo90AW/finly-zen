@@ -1,6 +1,6 @@
 import ChevronLeftIcon from "@suid/icons-material/ChevronLeft";
 import ChevronRightIcon from "@suid/icons-material/ChevronRight";
-import { CalendarRange } from "lucide-solid";
+import { CalendarRange, ChevronDown } from "lucide-solid";
 import { type Accessor, createMemo } from "solid-js";
 import { nextMonth, prevMonth, setState, state } from "../../store";
 import type { DatePeriod } from "../../types";
@@ -9,6 +9,8 @@ import { type SelectOption, SimpleSelect } from "../ui";
 
 interface TopBarDateControlsProps {
   formattedDate: Accessor<string>;
+  pickerOpen: boolean;
+  onOpenPicker: (trigger: HTMLButtonElement) => void;
 }
 
 const DATE_PERIODS: Array<{ value: DatePeriod; label: string }> = [
@@ -69,60 +71,48 @@ const PeriodSelect = (props: PeriodSelectProps) => {
   );
 };
 
-export const TopBarDateControlsDesktop = (props: TopBarDateControlsProps) => {
+const MonthNavigation = (props: TopBarDateControlsProps & { compact?: boolean }) => {
+  const arrowClass = props.compact
+    ? "grid size-9 shrink-0 place-items-center rounded-lg bg-sage/40 text-forest"
+    : "grid size-9 shrink-0 place-items-center rounded-xl border border-forest/5 text-forest hover:bg-sage/50";
+
   return (
-    <>
-      {/* Month Navigator (Expense Routes) */}
-      <div class="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={prevMonth}
-          class="w-9 h-9 rounded-xl hover:bg-sage/50 flex items-center justify-center text-forest transition-colors border border-forest/5 hover:cursor-pointer"
-        >
-          <ChevronLeftIcon />
-        </button>
-        <h2 class="text-lg font-outfit font-bold text-forest min-w-[140px] text-center">
-          {props.formattedDate()}
-        </h2>
-        <button
-          type="button"
-          onClick={nextMonth}
-          class="w-9 h-9 rounded-xl hover:bg-sage/50 flex items-center justify-center text-forest transition-colors border border-forest/5 hover:cursor-pointer"
-        >
-          <ChevronRightIcon />
-        </button>
-      </div>
-
-      {/* Date Period Selector */}
-      <PeriodSelect />
-    </>
-  );
-};
-
-export const TopBarDateControlsMobile = (props: TopBarDateControlsProps) => {
-  return (
-    <div class="flex items-center gap-2 shrink-0 py-1 w-full justify-between">
-      <div class="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={prevMonth}
-          class="w-7 h-7 rounded-lg bg-sage/40 flex items-center justify-center text-forest"
-        >
-          <ChevronLeftIcon class="w-4 h-4" />
-        </button>
-        <span class="text-xs font-outfit font-bold text-forest px-1">
-          {props.formattedDate()}
-        </span>
-        <button
-          type="button"
-          onClick={nextMonth}
-          class="w-7 h-7 rounded-lg bg-sage/40 flex items-center justify-center text-forest"
-        >
-          <ChevronRightIcon class="w-4 h-4" />
-        </button>
-      </div>
-
-      <PeriodSelect compact />
+    <div class="flex items-center gap-1.5">
+      <button type="button" aria-label="Previous month" class={arrowClass} onClick={prevMonth}>
+        <ChevronLeftIcon fontSize={props.compact ? "small" : "medium"} />
+      </button>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-controls="topbar-month-picker"
+        aria-expanded={props.pickerOpen}
+        onClick={(event) => props.onOpenPicker(event.currentTarget)}
+        class={
+          props.compact
+            ? "flex min-h-9 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 font-outfit text-xs font-bold text-forest hover:bg-sage/40"
+            : "flex min-h-9 items-center gap-1 whitespace-nowrap rounded-xl px-2 font-outfit text-lg font-bold text-forest hover:bg-sage/40"
+        }
+      >
+        {props.formattedDate()}
+        <ChevronDown aria-hidden="true" class="size-4 shrink-0 text-forest/70" />
+      </button>
+      <button type="button" aria-label="Next month" class={arrowClass} onClick={nextMonth}>
+        <ChevronRightIcon fontSize={props.compact ? "small" : "medium"} />
+      </button>
     </div>
   );
 };
+
+export const TopBarDateControlsDesktop = (props: TopBarDateControlsProps) => (
+  <>
+    <MonthNavigation {...props} />
+    <PeriodSelect />
+  </>
+);
+
+export const TopBarDateControlsMobile = (props: TopBarDateControlsProps) => (
+  <div class="flex w-full shrink-0 items-center justify-between gap-2 py-1">
+    <MonthNavigation {...props} compact />
+    <PeriodSelect compact />
+  </div>
+);

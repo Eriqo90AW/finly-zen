@@ -11,8 +11,8 @@ interface HeroAccountSlideProps {
 export const HeroAccountSlide = (props: HeroAccountSlideProps) => {
   return (
     <div class="px-4 py-4 sm:p-6 lg:px-8 lg:py-5 relative z-10 flex flex-col justify-center space-y-4 sm:space-y-4 min-w-full w-full shrink-0">
-      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-4 pr-20 sm:pr-0">
-        <div class="space-y-0.5 min-w-0">
+      <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 sm:gap-4">
+        <div class="space-y-0.5 min-w-0 pr-20 sm:pr-0">
           <p class="text-xs sm:text-sm font-bold text-forest/60 uppercase tracking-widest">
             {props.stats.name}
           </p>
@@ -29,21 +29,21 @@ export const HeroAccountSlide = (props: HeroAccountSlideProps) => {
           }
         >
           <div
-            class="w-fit shrink-0 rounded-2xl bg-forest px-3.5 py-2 sm:px-4 sm:py-2.5 text-cream shadow-sm ring-1 ring-forest/15 sm:text-right"
+            class="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-xl border border-forest/15 bg-sage/35 px-3.5 py-2.5 sm:block sm:w-fit sm:shrink-0 sm:rounded-2xl sm:bg-forest sm:px-4 sm:text-right sm:text-cream sm:shadow-sm"
             title="Average daily spend over the remaining days of this period to bring All Accounts to Rp0"
           >
-            <div class="flex items-center sm:justify-end gap-2">
-              <p class="text-[9px] sm:text-[10px] font-bold text-sage/85 uppercase tracking-widest">
-                Daily Spend Left
-              </p>
-              <span class="inline-flex items-center rounded-full bg-white/15 px-2 py-0.5 text-[9px] sm:text-[10px] font-outfit font-semibold text-cream tabular-nums">
-                {props.stats.remainingDays}{" "}
-                {props.stats.remainingDays === 1 ? "day" : "days"} left
-              </span>
-            </div>
-            <p class="text-lg sm:text-2xl font-outfit font-bold text-white tabular-nums leading-tight mt-1">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-forest/75 sm:inline sm:text-sage/85">
+              Daily Spend Left
+            </p>
+            <span class="col-start-2 row-span-2 row-start-1 whitespace-nowrap rounded-full bg-forest/10 px-2 py-1 font-outfit text-[11px] font-semibold text-forest tabular-nums sm:ml-2 sm:bg-white/15 sm:text-cream">
+              {props.stats.remainingDays} {props.stats.remainingDays === 1 ? "day" : "days"} left
+            </span>
+            <p class="wrap-anywhere col-start-1 row-start-2 font-outfit text-xl font-bold leading-tight text-forest tabular-nums sm:mt-1 sm:text-2xl sm:text-white">
               {formatRupiah(props.stats.dailySpendToZero)}
-              <span class="text-xs font-medium text-sage/80">/day</span>
+              <span class="whitespace-nowrap text-xs font-medium text-forest/75 sm:text-sage/80">
+                {" "}
+                /day
+              </span>
             </p>
           </div>
         </Show>
@@ -84,9 +84,7 @@ export const HeroAccountSlide = (props: HeroAccountSlideProps) => {
             class="text-[9px] sm:text-[10px] font-bold text-earth uppercase tracking-widest truncate"
             title="Daily Average excluding recurring transactions"
           >
-            {props.showAllTime
-              ? "All Time Daily (Ex. Rec)"
-              : "Daily (Ex. Rec)"}
+            {props.showAllTime ? "All Time Daily (Ex. Rec)" : "Daily (Ex. Rec)"}
           </p>
           <p class="text-sm sm:text-lg xl:text-xl font-outfit font-semibold text-forest truncate mt-0.5">
             {formatRupiah(props.stats.dailyAvgNonRecurring)}
