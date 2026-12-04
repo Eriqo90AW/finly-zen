@@ -209,12 +209,12 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     dailySpendToZero: 422_249,
   };
 
-  it("renders Daily Spend Left on All Accounts during an active period", () => {
+  it("renders Daily Spend Target on All Accounts during an active period", () => {
     render(() => (
       <HeroAccountSlide stats={baseStats} displayValue={baseStats.net} showAllTime={false} />
     ));
 
-    expect(screen.getByText("Daily Spend Left")).toBeTruthy();
+    expect(screen.getByText("Daily Spend Target")).toBeTruthy();
     expect(screen.getByText(formatRupiah(422_249))).toBeTruthy();
     expect(screen.getByText("22 days left")).toBeTruthy();
   });
@@ -231,7 +231,7 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     expect(screen.getByText("1 day left")).toBeTruthy();
   });
 
-  it("omits Daily Spend Left on individual accounts, All Time mode, or ended periods", () => {
+  it("omits Daily Spend Target on individual accounts, All Time mode, or ended periods", () => {
     const { unmount } = render(() => (
       <HeroAccountSlide
         stats={{ ...baseStats, name: "BCA", remainingDays: 0, dailySpendToZero: null }}
@@ -239,13 +239,13 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
         showAllTime={false}
       />
     ));
-    expect(screen.queryByText("Daily Spend Left")).toBeNull();
+    expect(screen.queryByText("Daily Spend Target")).toBeNull();
     unmount();
 
     const { unmount: unmountAllTime } = render(() => (
       <HeroAccountSlide stats={baseStats} displayValue={baseStats.net} showAllTime={true} />
     ));
-    expect(screen.queryByText("Daily Spend Left")).toBeNull();
+    expect(screen.queryByText("Daily Spend Target")).toBeNull();
     unmountAllTime();
 
     render(() => (
@@ -255,6 +255,6 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
         showAllTime={false}
       />
     ));
-    expect(screen.queryByText("Daily Spend Left")).toBeNull();
+    expect(screen.queryByText("Daily Spend Target")).toBeNull();
   });
 });

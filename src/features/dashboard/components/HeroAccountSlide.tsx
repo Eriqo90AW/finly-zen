@@ -33,7 +33,7 @@ export const HeroAccountSlide = (props: HeroAccountSlideProps) => {
             title="Average daily spend over the remaining days of this period to bring All Accounts to Rp0"
           >
             <p class="text-[10px] font-bold uppercase tracking-wider text-forest/75 sm:inline sm:text-sage/85">
-              Daily Spend Left
+              Daily Spend Target
             </p>
             <span class="col-start-2 row-span-2 row-start-1 whitespace-nowrap rounded-full bg-forest/10 px-2 py-1 font-outfit text-[11px] font-semibold text-forest tabular-nums sm:ml-2 sm:bg-white/15 sm:text-cream">
               {props.stats.remainingDays} {props.stats.remainingDays === 1 ? "day" : "days"} left
