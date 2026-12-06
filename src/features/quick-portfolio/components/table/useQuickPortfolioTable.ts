@@ -164,7 +164,7 @@ export const useQuickPortfolioTable = (props: UseQuickPortfolioTableProps) => {
     setIsCashEditing(true);
     const val =
       props.currencyView === "IDR" ? props.cashBalance : props.cashBalance / props.getUsdRate();
-    setEditValue(val.toFixed(2));
+    setEditValue(props.currencyView === "IDR" ? Math.round(val).toString() : val.toFixed(2));
   };
 
   const saveCashEdit = async () => {

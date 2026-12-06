@@ -2,10 +2,10 @@ import { Show } from "solid-js";
 import type { Portfolio } from "../../../../types";
 import { getPortfolioColor } from "../../../../utils/colors";
 import {
+  applyMoneyInput,
   calculateDisplayGainAndPercentage,
-  formatNumericInput,
+  formatMoneyValue,
   formatPortfolioValue,
-  formatUSDInput,
 } from "../../../../utils/format";
 import { PortfolioMiniDonut } from "./PortfolioMiniDonut";
 
@@ -25,6 +25,7 @@ interface PortfolioOverviewRowProps {
 export const PortfolioOverviewRow = (props: PortfolioOverviewRowProps) => {
   const pColor = () => getPortfolioColor(props.portfolio.name);
   const isUSD = () => (props.portfolio.price_currency ?? 1) > 1;
+  const cashCurrency = (): "IDR" | "USD" => (isUSD() ? "USD" : "IDR");
 
   const gainStats = () =>
     calculateDisplayGainAndPercentage(
@@ -145,30 +146,16 @@ export const PortfolioOverviewRow = (props: PortfolioOverviewRowProps) => {
             class="flex items-center gap-1"
             onClick={(e) => e.stopPropagation()}
           >
-            <span class="text-[11px] text-earth/60 font-medium">Cash:</span>
+            <span class="text-[11px] text-earth/60 font-medium">
+              Cash: {isUSD() ? "$" : "Rp"}
+            </span>
             <input
               id={`cash-input-${props.portfolio.id}`}
               type="text"
-              inputmode="decimal"
-              value={
-                isUSD()
-                  ? formatUSDInput(props.cashEditValue)
-                  : formatNumericInput(props.cashEditValue)
-              }
+              inputmode={isUSD() ? "decimal" : "numeric"}
+              value={formatMoneyValue(props.cashEditValue, cashCurrency())}
               onInput={(e) => {
-                let val = e.currentTarget.value;
-                if (isUSD()) {
-                  val = val.replace(/,/g, ".");
-                  const parts = val.split(".");
-                  if (parts.length > 1) {
-                    val = `${parts[0].replace(/\D/g, "")}.${parts[1].slice(0, 2).replace(/\D/g, "")}`;
-                  } else {
-                    val = val.replace(/\D/g, "");
-                  }
-                } else {
-                  val = val.replace(/\D/g, "");
-                }
-                props.onCashEditChange(val);
+                props.onCashEditChange(applyMoneyInput(e.currentTarget, cashCurrency()).raw);
               }}
               onBlur={() => props.onCommitCashEdit(props.portfolio.id)}
               onKeyDown={(e) => {

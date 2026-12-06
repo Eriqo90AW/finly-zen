@@ -2,6 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createDefaultUserData } from "../../../data/expenseData";
 import { setState } from "../../../store";
+import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
 import { getAuthErrorMessage } from "../utils/authError";
 
 interface FirstTimeSetupModalProps {
@@ -22,7 +23,7 @@ export const FirstTimeSetupModal = (props: FirstTimeSetupModalProps) => {
   const [initialBalance, setInitialBalance] = createSignal<number>(0);
   const [balanceInput, setBalanceInput] = createSignal<string>("");
   const [monthlyLimit, setMonthlyLimit] = createSignal<number>(10000000);
-  const [limitInput, setLimitInput] = createSignal<string>("10000000");
+  const [limitInput, setLimitInput] = createSignal<string>(formatMoneyValue(10000000, "IDR"));
   const [selectedCategories, setSelectedCategories] = createSignal<string[]>(
     AVAILABLE_CATEGORIES.map((c) => c.name),
   );
@@ -35,16 +36,16 @@ export const FirstTimeSetupModal = (props: FirstTimeSetupModalProps) => {
     );
   };
 
-  const handleBalanceChange = (val: string) => {
-    const numeric = parseInt(val.replace(/\D/g, ""), 10) || 0;
+  const handleBalanceChange = (input: HTMLInputElement) => {
+    const { display, numeric } = applyMoneyInput(input, "IDR");
     setInitialBalance(numeric);
-    setBalanceInput(numeric > 0 ? numeric.toLocaleString("id-ID") : "");
+    setBalanceInput(display);
   };
 
-  const handleLimitChange = (val: string) => {
-    const numeric = parseInt(val.replace(/\D/g, ""), 10) || 0;
+  const handleLimitChange = (input: HTMLInputElement) => {
+    const { display, numeric } = applyMoneyInput(input, "IDR");
     setMonthlyLimit(numeric);
-    setLimitInput(numeric > 0 ? numeric.toLocaleString("id-ID") : "");
+    setLimitInput(display);
   };
 
   const handleSubmit = async (skip: boolean = false) => {
@@ -109,7 +110,7 @@ export const FirstTimeSetupModal = (props: FirstTimeSetupModalProps) => {
                 inputmode="numeric"
                 placeholder="0"
                 value={balanceInput()}
-                onInput={(e) => handleBalanceChange(e.currentTarget.value)}
+                onInput={(e) => handleBalanceChange(e.currentTarget)}
                 class="w-full bg-sage/20 border border-forest/10 rounded-xl pl-10 pr-4 py-2.5 font-outfit text-sm font-bold text-forest focus:outline-none focus:ring-2 focus:ring-forest/20 transition-all placeholder:text-forest/30"
               />
             </div>
@@ -126,9 +127,9 @@ export const FirstTimeSetupModal = (props: FirstTimeSetupModalProps) => {
               <input
                 type="text"
                 inputmode="numeric"
-                placeholder="10,000,000"
+                placeholder="10.000.000"
                 value={limitInput()}
-                onInput={(e) => handleLimitChange(e.currentTarget.value)}
+                onInput={(e) => handleLimitChange(e.currentTarget)}
                 class="w-full bg-sage/20 border border-forest/10 rounded-xl pl-10 pr-4 py-2.5 font-outfit text-sm font-bold text-forest focus:outline-none focus:ring-2 focus:ring-forest/20 transition-all placeholder:text-forest/30"
               />
             </div>

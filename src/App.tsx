@@ -72,15 +72,14 @@ const AppContent = (props: ParentProps) => {
     await initializeTransactions(true);
   };
 
-  const isPublicPage = () => {
+  const shouldShowMainLayout = () => {
     const p = location.pathname;
-    if (p === "/login" || p === "/register") return true;
-    if (p === "/" && !isAuthenticated()) return true;
-    return false;
+    return isAuthenticated() && p !== "/login" && p !== "/register";
   };
 
   const shouldHideAddButton = () =>
     state.ui.insightsOpen ||
+    location.pathname.startsWith("/planner") ||
     location.pathname.startsWith("/stock") ||
     location.pathname.startsWith("/markets") ||
     location.pathname.startsWith("/portfolio") ||
@@ -101,7 +100,7 @@ const AppContent = (props: ParentProps) => {
   return (
     <div class="relative min-h-dvh bg-page-bg">
       <Show
-        when={!isPublicPage()}
+        when={shouldShowMainLayout()}
         fallback={
           <main class="min-h-dvh">
             <Suspense fallback={routeFallback(true)}>

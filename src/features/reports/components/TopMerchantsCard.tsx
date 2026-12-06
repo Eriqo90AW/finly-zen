@@ -1,4 +1,4 @@
-import { Store } from "lucide-solid";
+import Store from "lucide-solid/icons/store";
 import { For, Show } from "solid-js";
 import {
   Badge,

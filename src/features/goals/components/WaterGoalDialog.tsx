@@ -1,4 +1,4 @@
-import { Wallet } from "lucide-solid";
+import Wallet from "lucide-solid/icons/wallet";
 import { createMemo, For, Show } from "solid-js";
 import {
   Badge,
@@ -16,7 +16,7 @@ import {
 } from "../../../components/ui";
 import type { GardenGoal } from "../../../data/gardenData";
 import type { Account } from "../../../types";
-import { formatNumericInput, formatRupiah } from "../../../utils/format";
+import { applyMoneyInput, formatMoneyValue, formatRupiah } from "../../../utils/format";
 
 const QUICK_WATER_AMOUNTS = [50000, 100000, 500000, 1000000];
 
@@ -126,11 +126,9 @@ export function WaterGoalDialog(props: WaterGoalDialogProps) {
                 inputmode="numeric"
                 autocomplete="off"
                 placeholder="0"
-                value={formatNumericInput(props.amount)}
+                value={formatMoneyValue(props.amount, "IDR")}
                 onInput={(e) => {
-                  const raw = e.currentTarget.value.replace(/\D/g, "");
-                  props.onAmountChange(raw);
-                  e.currentTarget.value = formatNumericInput(raw);
+                  props.onAmountChange(applyMoneyInput(e.currentTarget, "IDR").raw);
                 }}
                 required
               />

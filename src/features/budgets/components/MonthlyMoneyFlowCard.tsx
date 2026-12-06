@@ -1,4 +1,5 @@
-import { AlertTriangle, ArrowRight } from "lucide-solid";
+import ArrowRight from "lucide-solid/icons/arrow-right";
+import AlertTriangle from "lucide-solid/icons/triangle-exclamation-point";
 import { For, Show } from "solid-js";
 import {
   Badge,

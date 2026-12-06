@@ -1,4 +1,9 @@
-import { ArrowDownRight, ArrowUpRight, Percent, PiggyBank, TrendingDown, TrendingUp } from "lucide-solid";
+import ArrowDownRight from "lucide-solid/icons/arrow-down-right";
+import ArrowUpRight from "lucide-solid/icons/arrow-up-right";
+import Percent from "lucide-solid/icons/percent";
+import PiggyBank from "lucide-solid/icons/piggy-bank";
+import TrendingDown from "lucide-solid/icons/trending-down";
+import TrendingUp from "lucide-solid/icons/trending-up";
 import { Show } from "solid-js";
 import { Badge, Card, CardContent } from "../../../components/ui";
 import { formatRupiah } from "../../../utils/format";

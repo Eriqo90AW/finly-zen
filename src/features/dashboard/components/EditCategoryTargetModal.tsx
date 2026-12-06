@@ -1,5 +1,6 @@
 import { Show } from "solid-js";
 import { Portal } from "solid-js/web";
+import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
 
 interface EditCategoryTargetModalProps {
   category: string | null;
@@ -42,9 +43,10 @@ export const EditCategoryTargetModal = (props: EditCategoryTargetModalProps) => 
                 </span>
                 <input
                   type="text"
-                  value={props.inputValue}
-                  onInput={(e) => props.onInputChange(e.currentTarget.value)}
-                  placeholder="e.g. 2500000"
+                  inputmode="numeric"
+                  value={formatMoneyValue(props.inputValue, "IDR")}
+                  onInput={(e) => props.onInputChange(applyMoneyInput(e.currentTarget, "IDR").raw)}
+                  placeholder="e.g. 2.500.000"
                   autofocus
                   class="w-full pl-9 pr-3 py-1.5 text-sm font-outfit font-bold border border-forest/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-forest/30 bg-white text-forest"
                 />

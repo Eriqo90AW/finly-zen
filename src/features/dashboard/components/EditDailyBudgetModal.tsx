@@ -1,6 +1,6 @@
 import { createSignal, createEffect, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
-import { formatNumericInput, formatRupiah } from "../../../utils/format";
+import { applyMoneyInput, formatMoneyValue, formatRupiah } from "../../../utils/format";
 
 interface EditDailyBudgetModalProps {
   isOpen: boolean;
@@ -25,7 +25,7 @@ export const EditDailyBudgetModal = (props: EditDailyBudgetModalProps) => {
 
   createEffect(() => {
     if (props.isOpen) {
-      setBudgetInput(props.currentBudget.toString());
+      setBudgetInput(String(Math.round(props.currentBudget)));
     }
   });
 
@@ -79,10 +79,10 @@ export const EditDailyBudgetModal = (props: EditDailyBudgetModalProps) => {
                   </span>
                   <input
                     type="text"
-                    inputMode="numeric"
-                    value={formatNumericInput(budgetInput())}
+                    inputmode="numeric"
+                    value={formatMoneyValue(budgetInput(), "IDR")}
                     onInput={(e) => {
-                      const raw = e.currentTarget.value.replace(/\D/g, "");
+                      const { raw } = applyMoneyInput(e.currentTarget, "IDR");
                       setBudgetInput(raw);
                     }}
                     placeholder="0"

@@ -71,7 +71,7 @@ export const BudgetsPage = () => {
 
   const openEdit = (name: string, limit: number | null) => {
     setEditing(name);
-    setAmount(limit == null ? "" : String(limit));
+    setAmount(limit == null ? "" : String(Math.round(limit)));
   };
 
   const handleSaveLimit = (e: Event) => {

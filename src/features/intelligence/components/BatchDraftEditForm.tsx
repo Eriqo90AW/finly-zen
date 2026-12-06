@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import type { Account, Category } from "../../../types";
 import type { EntryKind, TransactionDraft } from "../../../types/intelligence";
 import { updateBatchDraft } from "../../../store/intelligenceStore";
+import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
 
 interface BatchDraftEditFormProps {
   draft: TransactionDraft;
@@ -40,17 +41,27 @@ export default function BatchDraftEditForm(props: BatchDraftEditFormProps) {
           <label class="block text-[10px] font-bold uppercase tracking-wider text-earth/70 mb-1">
             Amount (Rp)
           </label>
-          <input
-            type="number"
-            disabled={props.isSaved}
-            min="1"
-            value={props.draft.amount}
-            onInput={(e) => {
-              const val = Number.parseFloat(e.currentTarget.value) || 0;
-              patchDraft({ amount: val });
-            }}
-            class="w-full px-2.5 py-1.5 text-xs font-bold font-outfit rounded-xl border border-forest/20 text-forest bg-white focus:outline-none focus:ring-1 focus:ring-forest/40 disabled:bg-slate-50 disabled:text-earth/60"
-          />
+          <div class="relative">
+            <span
+              aria-hidden="true"
+              class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-earth/70"
+            >
+              Rp
+            </span>
+            <input
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              disabled={props.isSaved}
+              placeholder="0"
+              value={formatMoneyValue(props.draft.amount, "IDR")}
+              onInput={(e) => {
+                const { numeric } = applyMoneyInput(e.currentTarget, "IDR");
+                patchDraft({ amount: numeric });
+              }}
+              class="w-full pl-8 pr-2.5 py-1.5 text-xs font-bold font-outfit rounded-xl border border-forest/20 text-forest bg-white focus:outline-none focus:ring-1 focus:ring-forest/40 disabled:bg-slate-50 disabled:text-earth/60"
+            />
+          </div>
           <Show when={props.draft.errors?.amount}>
             <p class="text-[10px] text-rose-600 mt-0.5">{props.draft.errors?.amount}</p>
           </Show>

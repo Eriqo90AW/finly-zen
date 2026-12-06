@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import { formatPercent } from "../../../../utils/format";
+import { applyMoneyInput, formatMoneyValue, formatPercent } from "../../../../utils/format";
 
 interface QuickPortfolioTableFooterProps {
   isFiltered: boolean;
@@ -49,7 +49,13 @@ export const QuickPortfolioTableFooter = (props: QuickPortfolioTableFooterProps)
               class="px-4 py-3 border-2 border-forest bg-sage/20 relative shadow-inner"
               colspan={props.hideFxRate ? 4 : 5}
             >
-              <div class="flex items-center justify-end">
+              <div class="flex items-center justify-end gap-1">
+                <span
+                  aria-hidden="true"
+                  class="text-[10px] font-bold text-earth/70 shrink-0"
+                >
+                  {props.currencyView === "IDR" ? "Rp" : "$"}
+                </span>
                 <input
                   ref={(el) => {
                     setTimeout(() => {
@@ -58,10 +64,12 @@ export const QuickPortfolioTableFooter = (props: QuickPortfolioTableFooterProps)
                     }, 50);
                   }}
                   type="text"
-                  inputmode="decimal"
+                  inputmode={props.currencyView === "USD" ? "decimal" : "numeric"}
                   autocomplete="off"
-                  value={props.editValue}
-                  onInput={(e) => props.onEditInput(e.currentTarget.value.replace(/[^0-9.,]/g, ""))}
+                  value={formatMoneyValue(props.editValue, props.currencyView)}
+                  onInput={(e) =>
+                    props.onEditInput(applyMoneyInput(e.currentTarget, props.currencyView).raw)
+                  }
                   onBlur={props.onSaveCashEdit}
                   onKeyDown={props.onCashKeyDown}
                   class="w-full bg-transparent border-none text-right font-mono text-near-black font-bold focus:ring-0 focus:outline-none p-0"

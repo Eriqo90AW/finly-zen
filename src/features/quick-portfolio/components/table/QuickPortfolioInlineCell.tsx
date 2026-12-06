@@ -9,7 +9,11 @@ interface QuickPortfolioInlineCellProps {
   onStartEdit: () => void;
   displayClass: string;
   inputClass?: string;
+  prefix?: string;
   suffix?: string;
+  inputmode?: "decimal" | "numeric";
+  formatDisplay?: (raw: string) => string;
+  parseInput?: (input: HTMLInputElement) => string;
   children: JSX.Element;
 }
 
@@ -35,11 +39,19 @@ export const QuickPortfolioInlineCell = (props: QuickPortfolioInlineCellProps) =
       <td class="px-4 py-3 border-2 border-forest bg-sage/20 relative shadow-inner">
         <div
           class={
-            props.suffix
+            props.prefix || props.suffix
               ? "flex items-center justify-end gap-1.5"
               : "flex items-center justify-end"
           }
         >
+          <Show when={props.prefix}>
+            <span
+              aria-hidden="true"
+              class="text-[10px] font-bold text-earth/70 shrink-0"
+            >
+              {props.prefix}
+            </span>
+          </Show>
           <input
             ref={(el) => {
               setTimeout(() => {
@@ -48,10 +60,16 @@ export const QuickPortfolioInlineCell = (props: QuickPortfolioInlineCellProps) =
               }, 50);
             }}
             type="text"
-            inputmode="decimal"
+            inputmode={props.inputmode ?? "decimal"}
             autocomplete="off"
-            value={props.editValue}
-            onInput={(e) => props.onEditInput(e.currentTarget.value.replace(/[^0-9.,]/g, ""))}
+            value={props.formatDisplay ? props.formatDisplay(props.editValue) : props.editValue}
+            onInput={(e) =>
+              props.onEditInput(
+                props.parseInput
+                  ? props.parseInput(e.currentTarget)
+                  : e.currentTarget.value.replace(/[^0-9.,]/g, ""),
+              )
+            }
             onBlur={props.onSave}
             onKeyDown={props.onKeyDown}
             class={

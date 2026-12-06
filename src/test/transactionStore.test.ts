@@ -12,6 +12,7 @@ import {
   createTransactionOptimistically,
   updateTransactionOptimistically,
   initializeTransactions,
+  isTransactionsInitialized,
   refreshTransactions,
   resetTransactionStore,
   type TransactionDisplayMeta,
@@ -350,5 +351,26 @@ describe("Transaction Store", () => {
     expect(drawerState().isOpen).toBe(true);
     expect(drawerState().mode).toBe("edit");
     expect(drawerState().editingId).toBe("tx-edit-target");
+  });
+
+  it("tracks initialization state and deduplicates concurrent initializeTransactions calls", async () => {
+    let resolveFetch!: (rows: Transaction[]) => void;
+    const fetchPromise = new Promise<Transaction[]>((resolve) => {
+      resolveFetch = resolve;
+    });
+    const spy = vi.spyOn(expenseData, "getTransactions").mockReturnValueOnce(fetchPromise);
+
+    expect(isTransactionsInitialized()).toBe(false);
+
+    const first = initializeTransactions();
+    const second = initializeTransactions();
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    resolveFetch([]);
+    await Promise.all([first, second]);
+
+    expect(isTransactionsInitialized()).toBe(true);
+    await initializeTransactions();
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });

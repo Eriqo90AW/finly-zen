@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-solid";
+import Pencil from "lucide-solid/icons/pencil";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   Badge,

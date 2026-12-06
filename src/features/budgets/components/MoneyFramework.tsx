@@ -1,4 +1,5 @@
-import { Layers, Plus } from "lucide-solid";
+import Layers from "lucide-solid/icons/layers";
+import Plus from "lucide-solid/icons/plus";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { Button, Card, CardContent } from "../../../components/ui";
 import { getAccounts } from "../../../data/expenseData";

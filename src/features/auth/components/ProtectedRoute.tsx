@@ -1,4 +1,4 @@
-import { ParentProps, Show, onMount } from "solid-js";
+import { ParentProps, Show, createEffect } from "solid-js";
 import { useNavigate, useLocation } from "@solidjs/router";
 import { useAuth } from "../../../context/authContext";
 
@@ -7,7 +7,7 @@ export const ProtectedRoute = (props: ParentProps) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  onMount(() => {
+  createEffect(() => {
     if (!isLoading() && !isAuthenticated()) {
       navigate(`/login?redirectTo=${encodeURIComponent(location.pathname + location.search)}`, {
         replace: true,

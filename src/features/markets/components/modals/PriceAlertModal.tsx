@@ -7,7 +7,7 @@ import {
   removePriceAlert,
 } from "../../../../store/priceAlertStore";
 import type { StockData } from "../../../../types";
-import { formatUSD } from "../../../../utils/format";
+import { applyMoneyInput, formatMoneyValue, formatUSD } from "../../../../utils/format";
 
 export interface PriceAlertModalProps {
   isOpen: boolean;
@@ -170,12 +170,14 @@ export const PriceAlertModal = (props: PriceAlertModalProps) => {
                 </span>
                 <input
                   id="price-alert-target-input"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  placeholder={currentPrice().toFixed(2)}
-                  value={targetPriceInput()}
-                  onInput={(e) => setTargetPriceInput(e.currentTarget.value)}
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder={formatMoneyValue(currentPrice().toFixed(2), "USD")}
+                  value={formatMoneyValue(targetPriceInput(), "USD")}
+                  onInput={(e) =>
+                    setTargetPriceInput(applyMoneyInput(e.currentTarget, "USD").raw)
+                  }
                   class="w-full pl-8 pr-4 py-3 rounded-xl border border-forest/10 focus:border-forest/30 focus:ring-2 focus:ring-forest/10 outline-none font-outfit text-forest text-sm font-semibold"
                   required
                 />

@@ -1,6 +1,7 @@
 import ChevronLeftIcon from "@suid/icons-material/ChevronLeft";
 import ChevronRightIcon from "@suid/icons-material/ChevronRight";
-import { CalendarRange, ChevronDown } from "lucide-solid";
+import CalendarRange from "lucide-solid/icons/calendar-range";
+import ChevronDown from "lucide-solid/icons/chevron-down";
 import { type Accessor, createMemo } from "solid-js";
 import { nextMonth, prevMonth, setState, state } from "../../store";
 import type { DatePeriod } from "../../types";

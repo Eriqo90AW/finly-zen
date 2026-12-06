@@ -1,6 +1,6 @@
-import { Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import type { PortfolioAsset } from "../../../../../types";
-import { formatNumericInput, getUsdRate } from "../../../../../utils/format";
+import { applyMoneyInput, formatMoneyValue, getUsdRate } from "../../../../../utils/format";
 
 interface AddAssetPricingFieldsProps {
   type: "BUY" | "SELL";
@@ -36,6 +36,32 @@ const formatAveragePrice = (priceVal: number, currencyCode: "IDR" | "USD") => {
 };
 
 export const AddAssetPricingFields = (props: AddAssetPricingFieldsProps) => {
+  const [priceInput, setPriceInput] = createSignal("");
+  const [rateInput, setRateInput] = createSignal(String(getUsdRate()));
+  const inputCurrency = (): "IDR" | "USD" => (props.currency === "IDR" ? "IDR" : "USD");
+
+  createEffect(() => {
+    const p = props.price;
+    const raw = priceInput();
+    const parsed = raw ? Number(raw) : null;
+    if (p === null) {
+      if (raw !== "") setPriceInput("");
+    } else if (parsed !== p) {
+      setPriceInput(String(p));
+    }
+  });
+
+  createEffect(() => {
+    const r = props.priceCurrency;
+    const raw = rateInput();
+    const parsed = raw ? Number(raw) : 0;
+    if (!r) {
+      if (raw !== "") setRateInput("");
+    } else if (parsed !== r) {
+      setRateInput(String(r));
+    }
+  });
+
   const amountDisplay = () => {
     const amt = props.amount;
     if (amt === null) return "—";
@@ -116,15 +142,24 @@ export const AddAssetPricingFields = (props: AddAssetPricingFieldsProps) => {
               </span>
             </div>
             <input
-              type="number"
-              step="0.01"
-              value={props.price ?? ""}
-              onInput={(e) =>
-                props.onPriceInput(
-                  e.currentTarget.value ? Number(e.currentTarget.value) : null,
-                )
+              type="text"
+              inputmode={inputCurrency() === "USD" ? "decimal" : "numeric"}
+              autocomplete="off"
+              value={formatMoneyValue(priceInput(), inputCurrency(), {
+                allowDecimal: inputCurrency() === "USD",
+                maxDecimals: 8,
+              })}
+              onInput={(e) => {
+                const { raw, numeric } = applyMoneyInput(e.currentTarget, inputCurrency(), {
+                  allowDecimal: inputCurrency() === "USD",
+                  maxDecimals: 8,
+                });
+                setPriceInput(raw);
+                props.onPriceInput(raw ? numeric : null);
+              }}
+              placeholder={
+                props.isLoadingPrice ? "Fetching..." : inputCurrency() === "USD" ? "0.00" : "0"
               }
-              placeholder={props.isLoadingPrice ? "Fetching..." : "0.00"}
               class="w-full px-3 py-3 border-0 focus:ring-0 focus:outline-none outline-none font-outfit text-forest disabled:bg-forest/5 bg-transparent"
               required
               disabled={props.isLoadingPrice}
@@ -159,14 +194,17 @@ export const AddAssetPricingFields = (props: AddAssetPricingFieldsProps) => {
               <input
                 type="text"
                 inputmode="decimal"
-                value={formatNumericInput(
-                  props.priceCurrency ? props.priceCurrency.toString() : "",
-                )}
+                autocomplete="off"
+                value={formatMoneyValue(rateInput(), "IDR", { allowDecimal: true, maxDecimals: 2 })}
                 onInput={(e) => {
-                  const rawValue = e.currentTarget.value.replace(/\D/g, "");
-                  props.onPriceCurrencyChange(rawValue ? Number(rawValue) : 0);
+                  const { raw, numeric } = applyMoneyInput(e.currentTarget, "IDR", {
+                    allowDecimal: true,
+                    maxDecimals: 2,
+                  });
+                  setRateInput(raw);
+                  props.onPriceCurrencyChange(raw ? numeric : 0);
                 }}
-                placeholder="e.g., 16,300"
+                placeholder="e.g., 16.300"
                 class="w-full pl-10 pr-4 py-3 rounded-xl border border-forest/10 focus:border-forest/30 focus:ring-0 outline-none font-outfit text-forest"
                 required
               />

@@ -1,4 +1,7 @@
-import { CalendarClock, Gauge, ShieldAlert, Wallet } from "lucide-solid";
+import CalendarClock from "lucide-solid/icons/calendar-clock";
+import Gauge from "lucide-solid/icons/gauge";
+import ShieldAlert from "lucide-solid/icons/shield-exclamation-point";
+import Wallet from "lucide-solid/icons/wallet";
 import { Show } from "solid-js";
 import { Badge, Card, CardContent, Progress } from "../../../components/ui";
 import { formatRupiah } from "../../../utils/format";

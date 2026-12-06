@@ -33,7 +33,7 @@ export const TopExpensesAndTargetsCard = (
 
   const handleOpenEdit = (category: string, currentTarget: number) => {
     setEditingCategory({ category, target: currentTarget });
-    setEditInputVal(currentTarget > 0 ? currentTarget.toString() : "");
+    setEditInputVal(currentTarget > 0 ? String(Math.round(currentTarget)) : "");
   };
 
   const handleSaveEdit = (e?: Event) => {

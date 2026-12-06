@@ -1,4 +1,4 @@
-import { Droplets } from "lucide-solid";
+import Droplets from "lucide-solid/icons/droplets";
 import { Show } from "solid-js";
 import { Badge, Button, Card, CardContent, Progress } from "../../../components/ui";
 import { gardenProgress, isPlantDead, lastWateredLabel, type GardenGoal } from "../../../data/gardenData";

@@ -6,6 +6,7 @@ import type {
   Transaction,
 } from "../../../types";
 import { deleteTransaction } from "../../../data/expenseData";
+import { normalizeTransactionSearchQuery } from "../../../utils/transactionSearch";
 import {
   extractAvailableAccounts,
   extractUniqueCategories,
@@ -26,6 +27,16 @@ export const RecentTransactions = (props: RecentTransactionsProps) => {
   const [showOnlyRecurring, setShowOnlyRecurring] = createSignal(false);
   const [sortKey, setSortKey] = createSignal<SortKey>("date");
   const [sortDirection, setSortDirection] = createSignal<SortDirection>("desc");
+  const [searchQuery, setSearchQuery] = createSignal("");
+  let searchInputRef: HTMLInputElement | undefined;
+  const normalizedSearchQuery = createMemo(() =>
+    normalizeTransactionSearchQuery(searchQuery()),
+  );
+  const hasActiveSearch = () => normalizedSearchQuery().length > 0;
+  const handleClearSearch = () => {
+    setSearchQuery("");
+    searchInputRef?.focus();
+  };
   const [transactionToDelete, setTransactionToDelete] =
     createSignal<Transaction | null>(null);
   const [isDeleting, setIsDeleting] = createSignal(false);
@@ -92,6 +103,7 @@ export const RecentTransactions = (props: RecentTransactionsProps) => {
       typeFilter: typeFilter(),
       showOnlyRecurring: showOnlyRecurring(),
       selectedCategories: selectedCategories(),
+      searchQuery: normalizedSearchQuery(),
       sortKey: sortKey(),
       sortDirection: sortDirection(),
     }),
@@ -113,6 +125,12 @@ export const RecentTransactions = (props: RecentTransactionsProps) => {
         selectedCategories={selectedCategories()}
         onToggleCategory={toggleCategory}
         onClearCategories={() => setSelectedCategories(new Set<string>())}
+        searchQuery={searchQuery()}
+        onSearchChange={setSearchQuery}
+        onClearSearch={handleClearSearch}
+        searchInputRef={(el) => {
+          searchInputRef = el;
+        }}
       />
 
       <Show when={!props.loading && sortedTransactions().length > 0}>
@@ -135,7 +153,29 @@ export const RecentTransactions = (props: RecentTransactionsProps) => {
         </div>
       </Show>
 
-      <Show when={!props.loading && sortedTransactions().length === 0}>
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        class={
+          !props.loading && sortedTransactions().length === 0 && hasActiveSearch()
+            ? "p-12 text-center text-earth/50 flex-1 flex flex-col items-center justify-center h-[412px] min-h-[412px] max-h-[412px] sm:h-auto sm:min-h-0 sm:max-h-none"
+            : "sr-only"
+        }
+      >
+        <Show
+          when={!props.loading && sortedTransactions().length === 0 && hasActiveSearch()}
+        >
+          <span class="material-icons text-4xl mb-2" aria-hidden="true">
+            search_off
+          </span>
+          <p class="text-sm">No transactions match your search.</p>
+        </Show>
+      </div>
+
+      <Show
+        when={!props.loading && sortedTransactions().length === 0 && !hasActiveSearch()}
+      >
         <div class="p-12 text-center text-earth/50 flex-1 flex flex-col items-center justify-center h-[412px] min-h-[412px] max-h-[412px] sm:h-auto sm:min-h-0 sm:max-h-none">
           <span class="material-icons text-4xl mb-2">eco</span>
           <p class="text-sm">

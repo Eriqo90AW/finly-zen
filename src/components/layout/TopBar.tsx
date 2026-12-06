@@ -87,6 +87,7 @@ const TopBar = (props: TopBarProps) => {
   const getMobileTitle = () => {
     const p = location.pathname;
     if (p === "/") return "Dashboard";
+    if (p === "/planner") return "Planner";
     if (p === "/budgets") return "Budgets";
     if (p === "/goals") return "Goals";
     if (p === "/reports") return "Reports";

@@ -1,5 +1,6 @@
-import { Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { Portal } from "solid-js/web";
+import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
 
 interface AddHoldingModalProps {
   isOpen: boolean;
@@ -20,6 +21,32 @@ interface AddHoldingModalProps {
 }
 
 export const AddHoldingModal = (props: AddHoldingModalProps) => {
+  const [priceInput, setPriceInput] = createSignal("");
+  const [rateInput, setRateInput] = createSignal("");
+  const moneyCurrency = (): "IDR" | "USD" => (props.newCurrency === "IDR" ? "IDR" : "USD");
+
+  createEffect(() => {
+    const p = props.newPrice;
+    const raw = priceInput();
+    const parsed = raw ? Number(raw) : null;
+    if (p === null || Number.isNaN(p)) {
+      if (raw !== "") setPriceInput("");
+    } else if (parsed !== p) {
+      setPriceInput(String(p));
+    }
+  });
+
+  createEffect(() => {
+    const r = props.newConversionRate;
+    const raw = rateInput();
+    const parsed = raw ? Number(raw) : null;
+    if (r === null || Number.isNaN(r)) {
+      if (raw !== "") setRateInput("");
+    } else if (parsed !== r) {
+      setRateInput(String(r));
+    }
+  });
+
   return (
     <Show when={props.isOpen}>
       <Portal>
@@ -103,17 +130,35 @@ export const AddHoldingModal = (props: AddHoldingModalProps) => {
                   >
                     Avg Buy Price
                   </label>
-                  <input
-                    id="qp-add-price"
-                    type="number"
-                    step="0.00000001"
-                    required
-                    min="0"
-                    placeholder="0.00"
-                    value={props.newPrice || ""}
-                    onInput={(e) => props.setNewPrice(Number.parseFloat(e.currentTarget.value))}
-                    class="w-full bg-page-bg border border-forest/10 rounded-xl py-2.5 px-3.5 text-xs text-near-black focus:bg-white focus:border-forest focus:ring-2 focus:ring-forest/20 focus:outline-none transition-all"
-                  />
+                  <div class="relative">
+                    <span
+                      aria-hidden="true"
+                      class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-earth/70"
+                    >
+                      {moneyCurrency() === "IDR" ? "Rp" : "$"}
+                    </span>
+                    <input
+                      id="qp-add-price"
+                      type="text"
+                      inputmode={moneyCurrency() === "USD" ? "decimal" : "numeric"}
+                      autocomplete="off"
+                      required
+                      placeholder={moneyCurrency() === "USD" ? "0.00" : "0"}
+                      value={formatMoneyValue(priceInput(), moneyCurrency(), {
+                        allowDecimal: moneyCurrency() === "USD",
+                        maxDecimals: 8,
+                      })}
+                      onInput={(e) => {
+                        const { raw, numeric } = applyMoneyInput(e.currentTarget, moneyCurrency(), {
+                          allowDecimal: moneyCurrency() === "USD",
+                          maxDecimals: 8,
+                        });
+                        setPriceInput(raw);
+                        props.setNewPrice(raw ? numeric : null);
+                      }}
+                      class="w-full bg-page-bg border border-forest/10 rounded-xl py-2.5 pl-9 pr-3.5 text-xs text-near-black focus:bg-white focus:border-forest focus:ring-2 focus:ring-forest/20 focus:outline-none transition-all"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -146,21 +191,42 @@ export const AddHoldingModal = (props: AddHoldingModalProps) => {
                   >
                     FX Conversion Rate
                   </label>
-                  <input
-                    id="qp-add-rate"
-                    type="number"
-                    step="any"
-                    required
-                    min="1"
-                    placeholder={
-                      props.newCurrency === "IDR" ? "1" : props.getUsdRate().toFixed(2)
-                    }
-                    value={props.newConversionRate ?? ""}
-                    onInput={(e) =>
-                      props.setNewConversionRate(Number.parseFloat(e.currentTarget.value))
-                    }
-                    class="w-full bg-page-bg border border-forest/10 rounded-xl py-2.5 px-3.5 text-xs text-near-black focus:bg-white focus:border-forest focus:ring-2 focus:ring-forest/20 focus:outline-none transition-all"
-                  />
+                  <div class="relative">
+                    <span
+                      aria-hidden="true"
+                      class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-earth/70"
+                    >
+                      Rp
+                    </span>
+                    <input
+                      id="qp-add-rate"
+                      type="text"
+                      inputmode="decimal"
+                      autocomplete="off"
+                      required
+                      placeholder={
+                        props.newCurrency === "IDR"
+                          ? "1"
+                          : formatMoneyValue(props.getUsdRate(), "IDR", {
+                              allowDecimal: true,
+                              maxDecimals: 2,
+                            })
+                      }
+                      value={formatMoneyValue(rateInput(), "IDR", {
+                        allowDecimal: true,
+                        maxDecimals: 2,
+                      })}
+                      onInput={(e) => {
+                        const { raw, numeric } = applyMoneyInput(e.currentTarget, "IDR", {
+                          allowDecimal: true,
+                          maxDecimals: 2,
+                        });
+                        setRateInput(raw);
+                        props.setNewConversionRate(raw ? numeric : null);
+                      }}
+                      class="w-full bg-page-bg border border-forest/10 rounded-xl py-2.5 pl-9 pr-3.5 text-xs text-near-black focus:bg-white focus:border-forest focus:ring-2 focus:ring-forest/20 focus:outline-none transition-all"
+                    />
+                  </div>
                 </div>
               </div>
 

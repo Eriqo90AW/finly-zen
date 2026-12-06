@@ -1,4 +1,6 @@
-import { Pencil, ShieldCheck, Trash2 } from "lucide-solid";
+import Pencil from "lucide-solid/icons/pencil";
+import ShieldCheck from "lucide-solid/icons/shield-check";
+import Trash2 from "lucide-solid/icons/trash";
 import { For, Show } from "solid-js";
 import { Badge, Button, Card, CardContent, Progress } from "../../../components/ui";
 import type { MoneyBucketRecord } from "../../../data/moneyFrameworkData";

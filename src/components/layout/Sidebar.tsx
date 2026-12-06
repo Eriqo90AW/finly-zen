@@ -48,6 +48,10 @@ const Sidebar = (props: SidebarProps) => {
           <DashboardIcon />
           <span class="font-outfit">Dashboard</span>
         </A>
+        <A href="/planner" end class={`nav-link ${isActive("/planner") ? "active" : ""}`}>
+          <span class="material-icons shrink-0" aria-hidden="true">stacked_bar_chart</span>
+          <span class="font-outfit leading-tight">Planner</span>
+        </A>
         <A href="/budgets" class={`nav-link ${isActive("/budgets") ? "active" : ""}`}>
           <AccountBalanceWalletIcon />
           <span class="font-outfit">Budgets</span>

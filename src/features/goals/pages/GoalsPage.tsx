@@ -1,4 +1,4 @@
-import { Plus } from "lucide-solid";
+import Plus from "lucide-solid/icons/plus";
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { useAuth } from "../../../context/authContext";
 import { getAccounts } from "../../../data/expenseData";

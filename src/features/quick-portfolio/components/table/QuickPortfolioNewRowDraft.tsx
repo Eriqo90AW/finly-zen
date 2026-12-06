@@ -1,4 +1,5 @@
 import { Show } from "solid-js";
+import { applyMoneyInput, formatMoneyValue } from "../../../../utils/format";
 import { parseLocaleFloat } from "../../model/quickPortfolioFormatters";
 import type { NewRowDraft } from "../../types";
 
@@ -178,16 +179,29 @@ export const QuickPortfolioNewRowDraft = (props: QuickPortfolioNewRowDraftProps)
             <input
               ref={priceRef}
               type="text"
-              inputmode="decimal"
-              placeholder="0.00"
+              inputmode={draft().currency === "IDR" ? "numeric" : "decimal"}
+              placeholder={draft().currency === "IDR" ? "0" : "0.00"}
               autocomplete="off"
               disabled={props.isSubmitting}
-              value={draft().avgPrice}
-              onInput={(e) =>
-                props.onUpdateDraft({ avgPrice: e.currentTarget.value.replace(/[^0-9.,]/g, "") })
-              }
+              value={formatMoneyValue(
+                draft().avgPrice,
+                draft().currency === "IDR" ? "IDR" : "USD",
+                {
+                  allowDecimal: true,
+                  maxDecimals: draft().currency === "IDR" ? 2 : 8,
+                },
+              )}
+              onInput={(e) => {
+                const curr = draft().currency === "IDR" ? "IDR" : "USD";
+                props.onUpdateDraft({
+                  avgPrice: applyMoneyInput(e.currentTarget, curr, {
+                    allowDecimal: true,
+                    maxDecimals: curr === "IDR" ? 2 : 8,
+                  }).raw,
+                });
+              }}
               onKeyDown={(e) => handleKeyDown(e, "avgPrice")}
-              class="bg-white border border-forest/30 rounded px-2 py-1 text-right font-mono text-near-black text-xs w-20 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
+              class="bg-white border border-forest/30 rounded px-2 py-1 text-right font-mono text-near-black text-xs w-24 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15"
             />
           </td>
 
@@ -216,17 +230,30 @@ export const QuickPortfolioNewRowDraft = (props: QuickPortfolioNewRowDraftProps)
                   ref={rateRef}
                   type="text"
                   inputmode="decimal"
-                  placeholder={draft().currency === "IDR" ? "1" : props.getUsdRate().toFixed(2)}
+                  placeholder={
+                    draft().currency === "IDR"
+                      ? "1"
+                      : formatMoneyValue(props.getUsdRate(), "IDR", {
+                          allowDecimal: true,
+                          maxDecimals: 2,
+                        })
+                  }
                   autocomplete="off"
                   disabled={props.isSubmitting || draft().currency === "IDR"}
-                  value={draft().conversionRate}
+                  value={formatMoneyValue(draft().conversionRate, "IDR", {
+                    allowDecimal: true,
+                    maxDecimals: 2,
+                  })}
                   onInput={(e) =>
                     props.onUpdateDraft({
-                      conversionRate: e.currentTarget.value.replace(/[^0-9.,]/g, ""),
+                      conversionRate: applyMoneyInput(e.currentTarget, "IDR", {
+                        allowDecimal: true,
+                        maxDecimals: 2,
+                      }).raw,
                     })
                   }
                   onKeyDown={(e) => handleKeyDown(e, "conversionRate")}
-                  class="bg-white border border-forest/30 rounded px-2 py-1 text-right font-mono text-near-black text-xs w-20 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15 disabled:bg-sage/30 disabled:text-earth/60"
+                  class="bg-white border border-forest/30 rounded px-2 py-1 text-right font-mono text-near-black text-xs w-24 focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/15 disabled:bg-sage/30 disabled:text-earth/60"
                 />
               </div>
             </td>

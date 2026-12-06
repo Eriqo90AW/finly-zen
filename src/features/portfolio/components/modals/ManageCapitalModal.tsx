@@ -2,10 +2,10 @@ import { createEffect, createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { addCapitalToPortfolio, portfolioState } from "../../../../store/portfolioStore";
 import {
-  formatNumericInput,
+  applyMoneyInput,
+  formatMoneyValue,
   formatRupiah,
   formatUSD,
-  formatUSDInput,
   getCurrencyPills,
   getUsdRate,
 } from "../../../../utils/format";
@@ -23,6 +23,7 @@ export const ManageCapitalModal = (props: ManageCapitalModalProps) => {
   const portfolio = () =>
     portfolioState.portfolios.find((p) => p.id === props.portfolioId);
   const isUSDPortfolio = () => (portfolio()?.price_currency ?? 1) > 1;
+  const portfolioCurrency = (): "IDR" | "USD" => (isUSDPortfolio() ? "USD" : "IDR");
 
   createEffect(() => {
     if (props.isOpen && portfolio()) {
@@ -43,7 +44,7 @@ export const ManageCapitalModal = (props: ManageCapitalModalProps) => {
   };
 
   const formatInput = (val: string) => {
-    return isUSDPortfolio() ? formatUSDInput(val) : formatNumericInput(val);
+    return formatMoneyValue(val, portfolioCurrency());
   };
 
   const reverseConversion = () => {
@@ -116,23 +117,10 @@ export const ManageCapitalModal = (props: ManageCapitalModalProps) => {
                   </span>
                   <input
                     type="text"
-                    inputmode="decimal"
+                    inputmode={isUSDPortfolio() ? "decimal" : "numeric"}
                     value={formatInput(capitalAmount())}
                     onInput={(e) => {
-                      let val = e.currentTarget.value;
-                      if (isUSDPortfolio()) {
-                        val = val.replace(/,/g, ".");
-                        const parts = val.split(".");
-                        if (parts.length > 1) {
-                          val = `${parts[0].replace(/\D/g, "")}.${parts[1].slice(0, 2).replace(/\D/g, "")}`;
-                        } else {
-                          val = val.replace(/\D/g, "");
-                        }
-                        setCapitalAmount(val);
-                      } else {
-                        const rawValue = val.replace(/\D/g, "");
-                        setCapitalAmount(rawValue);
-                      }
+                      setCapitalAmount(applyMoneyInput(e.currentTarget, portfolioCurrency()).raw);
                     }}
                     placeholder="0"
                     class="w-full pl-14 pr-4 py-3 rounded-xl border border-forest/10 focus:border-forest/30 focus:ring-0 outline-none font-outfit text-forest"

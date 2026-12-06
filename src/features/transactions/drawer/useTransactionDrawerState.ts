@@ -83,7 +83,7 @@ export function useTransactionDrawerState(refs: DrawerFocusRefs) {
 
       const tx = editingTransaction();
       if (isEditMode() && tx) {
-        setAmount(String(tx.amount || ""));
+        setAmount(tx.amount ? String(Math.round(tx.amount)) : "");
         setType(tx.type || "expense");
         setMerchant(tx.name || "");
         setDate(getLocalYmd(tx.date));

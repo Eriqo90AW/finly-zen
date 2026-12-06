@@ -10,6 +10,7 @@ import {
   Input,
   Label,
 } from "../../../components/ui";
+import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
 
 interface CreateGoalDialogProps {
   open: boolean;
@@ -66,16 +67,25 @@ export function CreateGoalDialog(props: CreateGoalDialogProps) {
             </div>
             <div class="col-span-2 space-y-1.5">
               <Label for="goal-target">Target amount (Rp)</Label>
-              <Input
-                id="goal-target"
-                type="number"
-                min="0.01"
-                step="any"
-                placeholder="10000000"
-                value={props.target}
-                onInput={(e) => props.onTargetChange(e.currentTarget.value)}
-                required
-              />
+              <div class="relative">
+                <span
+                  aria-hidden="true"
+                  class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-outfit text-sm font-semibold text-earth"
+                >
+                  Rp
+                </span>
+                <Input
+                  id="goal-target"
+                  class="pl-10 tabular-nums"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="0"
+                  value={formatMoneyValue(props.target, "IDR")}
+                  onInput={(e) => props.onTargetChange(applyMoneyInput(e.currentTarget, "IDR").raw)}
+                  required
+                />
+              </div>
             </div>
           </div>
 

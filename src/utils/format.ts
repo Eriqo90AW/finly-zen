@@ -96,27 +96,185 @@ export const formatMultiple = (amount: number | null | undefined): string => {
   return amount.toFixed(2) + "x";
 };
 
+export type MoneyCurrency = "IDR" | "USD";
+
+export interface MoneyInputOptions {
+  allowDecimal?: boolean;
+  maxDecimals?: number;
+  allowNegative?: boolean;
+}
+
+const getMoneyOptions = (currency: MoneyCurrency, options?: MoneyInputOptions) => ({
+  allowDecimal: options?.allowDecimal ?? currency === "USD",
+  maxDecimals: options?.maxDecimals ?? 2,
+  allowNegative: options?.allowNegative ?? false,
+});
+
+const normalizeIntegerDigits = (digits: string): string => {
+  if (!digits) return "";
+  return digits.replace(/^0+(?=\d)/, "");
+};
+
+const formatIntegerGroup = (digits: string, separator: "." | ","): string => {
+  if (!digits) return "";
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
+};
+
+export const formatMoneyValue = (
+  value: number | string | null | undefined,
+  currency: MoneyCurrency,
+  options?: MoneyInputOptions,
+): string => {
+  if (value === null || value === undefined || value === "") return "";
+  const { allowDecimal, maxDecimals, allowNegative } = getMoneyOptions(currency, options);
+  const thousandsSep: "." | "," = currency === "USD" ? "," : ".";
+  const decimalSep: "." | "," = currency === "USD" ? "." : ",";
+
+  let raw: string;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return "";
+    const normalized = value === 0 ? 0 : value;
+    if (!allowDecimal) {
+      raw = String(Math.round(normalized));
+    } else {
+      raw = String(normalized);
+      if (raw.includes("e") || raw.includes("E")) {
+        raw = normalized.toFixed(maxDecimals).replace(/\.?0+$/, "");
+      }
+    }
+  } else {
+    raw = value.trim();
+  }
+
+  if (!raw) return "";
+  const negative = allowNegative && raw.startsWith("-");
+  const unsigned = raw.replace(/^-/, "");
+  if (!unsigned) return negative ? "-" : "";
+
+  const dotIndex = unsigned.indexOf(".");
+  const hasDecimal = allowDecimal && dotIndex !== -1;
+  const intDigits = normalizeIntegerDigits(
+    (hasDecimal ? unsigned.slice(0, dotIndex) : unsigned).replace(/\D/g, ""),
+  );
+  const fracDigits = hasDecimal
+    ? unsigned.slice(dotIndex + 1).replace(/\D/g, "").slice(0, maxDecimals)
+    : "";
+
+  if (!intDigits && !hasDecimal) return negative ? "-" : "";
+
+  const formattedInt = intDigits
+    ? formatIntegerGroup(intDigits, thousandsSep)
+    : hasDecimal
+      ? "0"
+      : "";
+  const prefix = negative ? "-" : "";
+  return hasDecimal ? `${prefix}${formattedInt}${decimalSep}${fracDigits}` : `${prefix}${formattedInt}`;
+};
+
+export const parseMoneyInput = (
+  input: string,
+  currency: MoneyCurrency,
+  options?: MoneyInputOptions,
+): { raw: string; display: string; numeric: number } => {
+  const { allowDecimal, maxDecimals, allowNegative } = getMoneyOptions(currency, options);
+  const trimmed = input.trim().replace(currency === "USD" ? /^\$\s*/ : /^Rp\s*/i, "");
+  const negative = allowNegative && trimmed.startsWith("-");
+  const unsigned = trimmed.replace(/^-/, "");
+
+  let rawUnsigned = "";
+  if (currency === "USD") {
+    // In USD, commas are thousands separators and dot is the decimal separator.
+    const cleaned = unsigned.replace(/,/g, "").replace(/[^0-9.]/g, "");
+    if (allowDecimal) {
+      const dotIndex = cleaned.indexOf(".");
+      if (dotIndex !== -1) {
+        const intPart = normalizeIntegerDigits(cleaned.slice(0, dotIndex).replace(/\D/g, ""));
+        const fracPart = cleaned.slice(dotIndex + 1).replace(/\D/g, "").slice(0, maxDecimals);
+        rawUnsigned = `${intPart || "0"}.${fracPart}`;
+      } else {
+        rawUnsigned = normalizeIntegerDigits(cleaned.replace(/\D/g, ""));
+      }
+    } else {
+      rawUnsigned = normalizeIntegerDigits(cleaned.replace(/\D/g, ""));
+    }
+  } else {
+    // In IDR, dots are thousands separators and comma is the decimal separator.
+    const cleaned = unsigned.replace(/\./g, "").replace(/[^0-9,]/g, "");
+    if (allowDecimal) {
+      const commaIndex = cleaned.indexOf(",");
+      if (commaIndex !== -1) {
+        const intPart = normalizeIntegerDigits(cleaned.slice(0, commaIndex).replace(/\D/g, ""));
+        const fracPart = cleaned.slice(commaIndex + 1).replace(/\D/g, "").slice(0, maxDecimals);
+        rawUnsigned = `${intPart || "0"}.${fracPart}`;
+      } else {
+        rawUnsigned = normalizeIntegerDigits(cleaned.replace(/\D/g, ""));
+      }
+    } else {
+      rawUnsigned = normalizeIntegerDigits(cleaned.replace(/\D/g, ""));
+    }
+  }
+
+  const raw = rawUnsigned ? `${negative ? "-" : ""}${rawUnsigned}` : negative ? "-" : "";
+  const display = formatMoneyValue(raw, currency, options);
+  const parsed = raw && raw !== "-" ? Number(raw) : 0;
+  const numeric = Number.isFinite(parsed) ? (parsed === 0 ? 0 : parsed) : 0;
+  return { raw, display, numeric };
+};
+
+export const applyMoneyInput = (
+  input: HTMLInputElement,
+  currency: MoneyCurrency,
+  options?: MoneyInputOptions,
+): { raw: string; display: string; numeric: number } => {
+  const { allowDecimal, allowNegative } = getMoneyOptions(currency, options);
+  const decimalChar = currency === "USD" ? "." : ",";
+  const isSignificant = (ch: string) =>
+    (ch >= "0" && ch <= "9") ||
+    (allowDecimal && ch === decimalChar) ||
+    (allowNegative && ch === "-");
+
+  const prevValue = input.value;
+  const caret = input.selectionStart;
+  const sigBeforeCaret =
+    typeof caret === "number"
+      ? [...prevValue.slice(0, caret)].filter(isSignificant).length
+      : null;
+
+  const result = parseMoneyInput(prevValue, currency, options);
+  input.value = result.display;
+
+  if (
+    sigBeforeCaret !== null &&
+    typeof document !== "undefined" &&
+    document.activeElement === input
+  ) {
+    let seen = 0;
+    let nextPos = result.display.length;
+    for (let i = 0; i < result.display.length; i++) {
+      if (seen >= sigBeforeCaret) {
+        nextPos = i;
+        break;
+      }
+      if (isSignificant(result.display[i])) seen++;
+    }
+    try {
+      input.setSelectionRange(nextPos, nextPos);
+    } catch {
+      // Ignore selection errors on unsupported input types.
+    }
+  }
+
+  return result;
+};
+
 export const formatNumericInput = (val: string): string => {
   if (!val) return "";
-  const num = parseInt(val.replace(/\D/g, ""));
-  if (isNaN(num)) return "";
-  return new Intl.NumberFormat("id-ID").format(num);
+  return formatMoneyValue(val, "IDR", { allowDecimal: false });
 };
 
 export const formatUSDInput = (val: string): string => {
   if (!val) return "";
-  const parts = val.split(".");
-  const integerPart = parseInt(parts[0].replace(/\D/g, ""));
-  if (isNaN(integerPart) && parts.length === 1) return "";
-
-  const formattedInteger = isNaN(integerPart)
-    ? ""
-    : new Intl.NumberFormat("en-US").format(integerPart);
-
-  if (parts.length > 1) {
-    return formattedInteger + "." + parts[1];
-  }
-  return formattedInteger;
+  return formatMoneyValue(val, "USD", { allowDecimal: true, maxDecimals: 8 });
 };
 export const formatHexColor = (c: string | null | undefined): string | undefined => {
   if (!c) return undefined;

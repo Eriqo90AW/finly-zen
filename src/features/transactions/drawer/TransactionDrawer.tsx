@@ -4,7 +4,7 @@ import CheckIcon from "@suid/icons-material/Check";
 import SwapHorizIcon from "@suid/icons-material/SwapHorizOutlined";
 import EditIcon from "@suid/icons-material/EditOutlined";
 import { closeDrawer } from "../../../store/transactionStore";
-import { formatNumericInput } from "../../../utils/format";
+import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
 import { ConfirmDeleteTransferModal } from "./ConfirmDeleteTransferModal";
 import { TransferFormSection } from "./TransferFormSection";
 import { RegularTransactionFields } from "./RegularTransactionFields";
@@ -154,10 +154,10 @@ export const TransactionDrawer = () => {
                 type="text"
                 inputmode="numeric"
                 placeholder="0"
-                value={formatNumericInput(form.amount())}
+                value={formatMoneyValue(form.amount(), "IDR")}
                 onInput={(e) => {
-                  const rawValue = e.currentTarget.value.replace(/\D/g, "");
-                  form.setAmount(rawValue);
+                  const { raw } = applyMoneyInput(e.currentTarget, "IDR");
+                  form.setAmount(raw);
                   if (form.errors().amount) {
                     form.setErrors((prev) => ({ ...prev, amount: undefined }));
                   }

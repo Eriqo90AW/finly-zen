@@ -106,6 +106,7 @@ const {
 
 export { transactions };
 export const isTransactionsLoading = () => isLoading();
+export const isTransactionsInitialized = () => isInitialized();
 export const transactionsError = () => error();
 export const drawerState = () => drawer();
 export const mutationToasts = () => toasts();
@@ -160,9 +161,9 @@ export function removeToast(id: string) {
 }
 
 // Data Fetching & Sync
-export async function initializeTransactions(force = false): Promise<void> {
-  if (isInitialized() && !force) return;
+let inFlightInit: Promise<void> | null = null;
 
+async function runInitializeTransactions(): Promise<void> {
   setIsLoading(true);
   setError(null);
   try {
@@ -177,6 +178,21 @@ export async function initializeTransactions(force = false): Promise<void> {
   } finally {
     setIsLoading(false);
   }
+}
+
+export async function initializeTransactions(force = false): Promise<void> {
+  if (isInitialized() && !force) return;
+  if (inFlightInit && !force) return inFlightInit;
+
+  let run: Promise<void> | null = null;
+  run = runInitializeTransactions().finally(() => {
+    if (inFlightInit === run) {
+      inFlightInit = null;
+    }
+  });
+
+  inFlightInit = run;
+  return run;
 }
 
 export async function refreshTransactions(): Promise<void> {
@@ -311,6 +327,7 @@ export async function updateTransactionOptimistically(
 
 // Reset store state (used for testing and user logout)
 export function resetTransactionStore() {
+  inFlightInit = null;
   batch(() => {
     setConfirmedTransactions([]);
     setOptimisticAdditions([]);

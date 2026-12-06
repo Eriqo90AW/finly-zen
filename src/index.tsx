@@ -16,6 +16,7 @@ const Landing = lazy(() => import("./pages/Landing"));
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Planner = lazy(() => import("./pages/Planner"));
 const Budgets = lazy(() => import("./pages/Budgets"));
 const Goals = lazy(() => import("./pages/Goals"));
 const Reports = lazy(() => import("./pages/Reports"));
@@ -65,6 +66,7 @@ render(
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/dashboard" component={withAuth(Dashboard)} />
+      <Route path="/planner" component={withAuth(Planner)} />
       <Route path="/budgets" component={withAuth(Budgets)} />
       <Route path="/goals" component={withAuth(Goals)} />
       <Route path="/reports" component={withAuth(Reports)} />

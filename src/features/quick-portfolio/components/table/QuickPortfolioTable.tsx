@@ -75,6 +75,7 @@ export const QuickPortfolioTable = (props: QuickPortfolioTableProps) => {
               {(asset) => (
                 <QuickPortfolioTableRow
                   asset={asset}
+                  currencyView={props.currencyView}
                   totalValue={props.totalValue}
                   initialCapital={props.initialCapital || 0}
                   hideFxRate={table.hideFxRate()}

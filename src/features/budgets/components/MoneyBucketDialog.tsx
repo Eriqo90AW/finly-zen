@@ -1,4 +1,4 @@
-import { Check } from "lucide-solid";
+import Check from "lucide-solid/icons/check";
 import { For, Show } from "solid-js";
 import {
   Button,
@@ -16,6 +16,7 @@ import type {
   SaveMoneyBucketInput,
 } from "../../../data/moneyFrameworkData";
 import type { Account } from "../../../types";
+import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
 
 interface MoneyBucketDialogProps {
   draft: SaveMoneyBucketInput | null;
@@ -77,31 +78,55 @@ export function MoneyBucketDialog(props: MoneyBucketDialogProps) {
                   <Show when={!d().is_emergency}>
                     <div class="space-y-1.5">
                       <Label for="bucket-target">Target balance (Rp)</Label>
-                      <Input
-                        id="bucket-target"
-                        type="number"
-                        min="0"
-                        required
-                        value={d().target}
-                        onInput={(e) =>
-                          props.onPatch({ target: Number(e.currentTarget.value) })
-                        }
-                      />
+                      <div class="relative">
+                        <span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-outfit text-sm font-semibold text-earth"
+                        >
+                          Rp
+                        </span>
+                        <Input
+                          id="bucket-target"
+                          class="pl-10 tabular-nums"
+                          type="text"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          placeholder="0"
+                          required
+                          value={formatMoneyValue(d().target, "IDR")}
+                          onInput={(e) =>
+                            props.onPatch({ target: applyMoneyInput(e.currentTarget, "IDR").numeric })
+                          }
+                        />
+                      </div>
                     </div>
                   </Show>
 
                   <div class={`space-y-1.5 ${d().is_emergency ? "sm:col-span-2" : ""}`}>
                     <Label for="bucket-contribution">Planned contribution / month (Rp)</Label>
-                    <Input
-                      id="bucket-contribution"
-                      type="number"
-                      min="0"
-                      required
-                      value={d().contribution}
-                      onInput={(e) =>
-                        props.onPatch({ contribution: Number(e.currentTarget.value) })
-                      }
-                    />
+                    <div class="relative">
+                      <span
+                        aria-hidden="true"
+                        class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-outfit text-sm font-semibold text-earth"
+                      >
+                        Rp
+                      </span>
+                      <Input
+                        id="bucket-contribution"
+                        class="pl-10 tabular-nums"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        placeholder="0"
+                        required
+                        value={formatMoneyValue(d().contribution, "IDR")}
+                        onInput={(e) =>
+                          props.onPatch({
+                            contribution: applyMoneyInput(e.currentTarget, "IDR").numeric,
+                          })
+                        }
+                      />
+                    </div>
                   </div>
                 </div>
 

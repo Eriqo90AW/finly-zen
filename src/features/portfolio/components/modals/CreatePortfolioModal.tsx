@@ -2,10 +2,10 @@ import { createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createPortfolio } from "../../../../store/portfolioStore";
 import {
-  formatNumericInput,
+  applyMoneyInput,
+  formatMoneyValue,
   formatRupiah,
   formatUSD,
-  formatUSDInput,
   getCurrencyPills,
   getUsdRate,
 } from "../../../../utils/format";
@@ -21,7 +21,7 @@ export const CreatePortfolioModal = (props: CreatePortfolioModalProps) => {
   const [currency, setCurrency] = createSignal<"IDR" | "USD">("IDR");
 
   const formatInput = (val: string) => {
-    return currency() === "USD" ? formatUSDInput(val) : formatNumericInput(val);
+    return formatMoneyValue(val, currency());
   };
 
   const handleSubmit = (e: Event) => {
@@ -91,23 +91,10 @@ export const CreatePortfolioModal = (props: CreatePortfolioModalProps) => {
                       </span>
                       <input
                         type="text"
-                        inputmode="decimal"
+                        inputmode={currency() === "USD" ? "decimal" : "numeric"}
                         value={formatInput(pCash())}
                         onInput={(e) => {
-                          let val = e.currentTarget.value;
-                          if (currency() === "USD") {
-                            val = val.replace(/,/g, ".");
-                            const parts = val.split(".");
-                            if (parts.length > 1) {
-                              val = `${parts[0].replace(/\D/g, "")}.${parts[1].slice(0, 2).replace(/\D/g, "")}`;
-                            } else {
-                              val = val.replace(/\D/g, "");
-                            }
-                            setPCash(val);
-                          } else {
-                            const rawValue = val.replace(/\D/g, "");
-                            setPCash(rawValue);
-                          }
+                          setPCash(applyMoneyInput(e.currentTarget, currency()).raw);
                         }}
                         placeholder="0"
                         class="w-full pl-14 pr-4 py-3 rounded-xl border border-forest/10 focus:border-forest/30 focus:ring-0 outline-none font-outfit text-forest"

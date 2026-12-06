@@ -1,0 +1,117 @@
+import { z } from "zod";
+import type { ScenarioEdits } from "../../../utils/planner";
+
+const MoneyLineSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  amount: z.number(),
+});
+
+const RecurringBillSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  amount: z.number(),
+  note: z.string(),
+  cardEligible: z.boolean(),
+  checked: z.boolean(),
+  paidByPeriod: z.record(z.string(), z.boolean()).optional(),
+  lastPaid: z.string().nullable().optional(),
+  nextPayment: z.string().nullable().optional(),
+  source: z.enum(["ledger", "custom"]).optional(),
+});
+
+const LedgerBillMetaSchema = z.object({
+  cardEligible: z.boolean().optional(),
+  nextPayment: z.string().nullable().optional(),
+  note: z.string().optional(),
+});
+
+const BasketSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+
+const PlannedAssetSchema = z.object({
+  id: z.string(),
+  basketId: z.string(),
+  symbol: z.string(),
+  weight: z.number(),
+});
+
+const CashFlowPlanPatchSchema = z.object({
+  income: z.array(MoneyLineSchema).optional(),
+  expenses: z.array(MoneyLineSchema).optional(),
+  bills: z.array(RecurringBillSchema).optional(),
+  ledgerBillMeta: z.record(z.string(), LedgerBillMetaSchema).optional(),
+  customBills: z.array(RecurringBillSchema).optional(),
+  reserve: z.number().optional(),
+  requestedContribution: z.number().optional(),
+  savingsBalance: z.number().optional(),
+  targetMonths: z.number().optional(),
+  savingsRate: z.number().optional(),
+});
+
+const PortfolioPlanPatchSchema = z.object({
+  baskets: z.array(BasketSchema).optional(),
+  assets: z.array(PlannedAssetSchema).optional(),
+  capital: z.number().optional(),
+  returnRate: z.number().optional(),
+  firstUsd: z.number().optional(),
+  secondUsd: z.number().optional(),
+  adjustmentUsd: z.number().optional(),
+  usdRate: z.number().optional(),
+});
+
+const ScenarioEditsPayloadSchema = z.object({
+  version: z.literal(1),
+  edits: z.object({
+    cashFlow: CashFlowPlanPatchSchema.optional(),
+    portfolio: PortfolioPlanPatchSchema.optional(),
+  }),
+});
+
+export const getPlannerStorageKey = (userId: string) => `finly:planner:v1:${userId}`;
+const getLegacyStorageKey = (userId: string) => `finly:end-to-end-portfolio:v1:${userId}`;
+
+export function readPlannerEdits(userId: string): { edits: ScenarioEdits; storageError: boolean } {
+  const storageKey = getPlannerStorageKey(userId);
+  const legacyStorageKey = getLegacyStorageKey(userId);
+  try {
+    const current = localStorage.getItem(storageKey);
+    const legacy = current === null ? localStorage.getItem(legacyStorageKey) : null;
+    const rawJson = current ?? legacy;
+    if (rawJson === null) return { edits: {}, storageError: false };
+    const parsedJson: unknown = JSON.parse(rawJson);
+    const result = ScenarioEditsPayloadSchema.safeParse(parsedJson);
+    if (!result.success) return { edits: {}, storageError: false };
+
+    let storageError = false;
+    if (legacy !== null) {
+      try {
+        localStorage.setItem(storageKey, legacy);
+        localStorage.removeItem(legacyStorageKey);
+      } catch {
+        storageError = true;
+      }
+    }
+    return { edits: result.data.edits, storageError };
+  } catch {
+    return { edits: {}, storageError: false };
+  }
+}
+
+export function persistPlannerEdits(userId: string, next: ScenarioEdits): boolean {
+  const storageKey = getPlannerStorageKey(userId);
+  const legacyStorageKey = getLegacyStorageKey(userId);
+  try {
+    if (next.cashFlow || next.portfolio) {
+      localStorage.setItem(storageKey, JSON.stringify({ version: 1, edits: next }));
+    } else {
+      localStorage.removeItem(legacyStorageKey);
+      localStorage.removeItem(storageKey);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -1,4 +1,23 @@
 import type { SortDirection, SortKey, Transaction } from "../../../types";
+import {
+  matchesTransactionSearch,
+  normalizeTransactionSearchQuery,
+} from "../../../utils/transactionSearch";
+
+const JAKARTA_DATE_KEY_FORMATTER = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const JAKARTA_DATE_LABEL_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Jakarta",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
 export type TransactionTypeFilter = "all" | "expense" | "income";
 
@@ -23,6 +42,7 @@ export interface FilterSortOptions {
   typeFilter: TransactionTypeFilter;
   showOnlyRecurring: boolean;
   selectedCategories: Set<string>;
+  searchQuery?: string;
   sortKey: SortKey;
   sortDirection: SortDirection;
 }
@@ -83,6 +103,13 @@ export function filterAndSortTransactions(
     list = list.filter((t) => options.selectedCategories.has(t.category));
   }
 
+  const normalizedQuery = options.searchQuery
+    ? normalizeTransactionSearchQuery(options.searchQuery)
+    : "";
+  if (normalizedQuery) {
+    list = list.filter((t) => matchesTransactionSearch(t, normalizedQuery));
+  }
+
   const dir = options.sortDirection === "asc" ? 1 : -1;
 
   list.sort((a, b) => {
@@ -119,26 +146,17 @@ export function groupTransactionsByDay(
   transactions: Transaction[],
 ): TransactionDayGroup[] {
   const groups = new Map<string, TransactionDayGroup>();
-  const dateKey = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
-  const dateLabel = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
 
   for (const transaction of transactions) {
     const date = new Date(transaction.date);
-    const key = dateKey.format(date);
+    const key = JAKARTA_DATE_KEY_FORMATTER.format(date);
     let group = groups.get(key);
     if (!group) {
-      group = { label: dateLabel.format(date), total: 0, transactions: [] };
+      group = {
+        label: JAKARTA_DATE_LABEL_FORMATTER.format(date),
+        total: 0,
+        transactions: [],
+      };
       groups.set(key, group);
     }
     group.transactions.push(transaction);

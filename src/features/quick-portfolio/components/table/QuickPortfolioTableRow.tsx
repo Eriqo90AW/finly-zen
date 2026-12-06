@@ -1,12 +1,13 @@
 import { Show } from "solid-js";
 import { AssetLogo } from "../../../../components/common/AssetLogo";
 import type { PortfolioAsset } from "../../../../types";
-import { formatPercent } from "../../../../utils/format";
+import { applyMoneyInput, formatMoneyValue, formatPercent } from "../../../../utils/format";
 import type { EditableHoldingField, EditingCell } from "../../types";
 import { QuickPortfolioInlineCell } from "./QuickPortfolioInlineCell";
 
 interface QuickPortfolioTableRowProps {
   asset: PortfolioAsset;
+  currencyView: "USD" | "IDR";
   totalValue: number;
   initialCapital: number;
   hideFxRate: boolean;
@@ -89,6 +90,19 @@ export const QuickPortfolioTableRow = (props: QuickPortfolioTableRowProps) => {
         }
         onSave={() => props.onSaveEdit(props.asset.ticker, "avgPrice")}
         onKeyDown={(e) => props.onKeyDown(e, props.asset.ticker, "avgPrice")}
+        prefix={props.currencyView === "IDR" ? "Rp" : "$"}
+        formatDisplay={(raw) =>
+          formatMoneyValue(raw, props.currencyView, {
+            allowDecimal: true,
+            maxDecimals: props.currencyView === "USD" ? 8 : 2,
+          })
+        }
+        parseInput={(input) =>
+          applyMoneyInput(input, props.currencyView, {
+            allowDecimal: true,
+            maxDecimals: props.currencyView === "USD" ? 8 : 2,
+          }).raw
+        }
         displayClass="px-6 py-4 text-right font-mono text-earth hover:bg-forest/5 cursor-pointer border-r border-transparent group-hover:border-forest/5 transition-colors"
       >
         {props.formatPrice(props.asset.averagePrice)}
@@ -110,7 +124,13 @@ export const QuickPortfolioTableRow = (props: QuickPortfolioTableRowProps) => {
           onSave={() => props.onSaveEdit(props.asset.ticker, "conversionRate")}
           onKeyDown={(e) => props.onKeyDown(e, props.asset.ticker, "conversionRate")}
           displayClass="px-6 py-4 text-right font-mono text-earth hover:bg-forest/5 cursor-pointer border-r border-transparent group-hover:border-forest/5 transition-colors"
-          inputClass="w-16 bg-transparent border-none text-right font-mono text-near-black font-bold focus:ring-0 focus:outline-none p-0"
+          inputClass="w-20 bg-transparent border-none text-right font-mono text-near-black font-bold focus:ring-0 focus:outline-none p-0"
+          formatDisplay={(raw) =>
+            formatMoneyValue(raw, "IDR", { allowDecimal: true, maxDecimals: 2 })
+          }
+          parseInput={(input) =>
+            applyMoneyInput(input, "IDR", { allowDecimal: true, maxDecimals: 2 }).raw
+          }
           suffix={props.asset.currency || "USD"}
         >
           <span class="font-bold">{(props.asset.conversionRate ?? 1).toFixed(2)}</span>

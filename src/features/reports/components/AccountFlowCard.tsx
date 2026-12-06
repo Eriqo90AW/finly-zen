@@ -1,4 +1,4 @@
-import { Landmark } from "lucide-solid";
+import Landmark from "lucide-solid/icons/landmark";
 import { For, Show } from "solid-js";
 import {
   Badge,

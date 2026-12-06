@@ -10,7 +10,7 @@ import {
   Input,
   Label,
 } from "../../../components/ui";
-import { formatNumericInput, formatRupiah } from "../../../utils/format";
+import { applyMoneyInput, formatMoneyValue, formatRupiah } from "../../../utils/format";
 
 const BUDGET_PRESETS = [500_000, 1_000_000, 2_000_000, 5_000_000];
 
@@ -56,11 +56,9 @@ export function EditCategoryBudgetDialog(props: EditCategoryBudgetDialogProps) {
                 inputmode="numeric"
                 autocomplete="off"
                 placeholder="0"
-                value={formatNumericInput(props.amount)}
+                value={formatMoneyValue(props.amount, "IDR")}
                 onInput={(e) => {
-                  const raw = e.currentTarget.value.replace(/\D/g, "");
-                  props.onAmountChange(raw);
-                  e.currentTarget.value = formatNumericInput(raw);
+                  props.onAmountChange(applyMoneyInput(e.currentTarget, "IDR").raw);
                 }}
               />
             </div>
