@@ -361,6 +361,29 @@ it("connects monthly cash flow to live transactions and updates when TopBar peri
   // Portfolio allocation stays on untouched Rp15M reference defaults
   const portfolio = within(screen.getByRole("region", { name: "Portfolio allocation" }));
   expect(portfolio.getByText(/Rp15\.000\.000 starting capital/)).toBeVisible();
+  expect(portfolio.getByRole("button", { name: /US Stocks/ })).toHaveTextContent(
+    "30% · Rp4.500.000",
+  );
+  expect(portfolio.getByRole("button", { name: /Cash/ })).toHaveTextContent("20% · Rp3.000.000");
+  const barSegment = (label: string) =>
+    portfolio.getByText(label).closest("div")?.querySelector<HTMLElement>("[data-bar-segment]") ??
+    null;
+  const barCarried = (label: string) =>
+    Array.from(
+      portfolio.getByText(label).closest("div")?.querySelectorAll<HTMLElement>("[data-bar-carried]") ??
+        [],
+    );
+  expect(barSegment("Cash · 20%")).toHaveStyle({ left: "0%", width: "20%" });
+  expect(barSegment("BTC · 20%")).toHaveStyle({ left: "20%", width: "20%" });
+  expect(barSegment("GDX · 10%")).toHaveStyle({ left: "40%", width: "10%" });
+  expect(barSegment("ADRO · 10%")).toHaveStyle({ left: "90%", width: "10%" });
+  expect(barCarried("Cash · 20%")).toHaveLength(0);
+  expect(barCarried("BTC · 20%")).toHaveLength(1);
+  expect(barCarried("BTC · 20%")[0]).toHaveStyle({ left: "0%", width: "20%" });
+  expect(barCarried("GDX · 10%")).toHaveLength(2);
+  expect(barCarried("GDX · 10%")[0]).toHaveStyle({ left: "0%", width: "20%" });
+  expect(barCarried("GDX · 10%")[1]).toHaveStyle({ left: "20%", width: "20%" });
+  expect(barCarried("ADRO · 10%")).toHaveLength(8);
   const benchmarkTable = within(screen.getByRole("region", { name: "Benchmark table" }));
   expect(benchmarkTable.getAllByText("Highest return")).toHaveLength(11);
 
@@ -388,7 +411,7 @@ it("connects monthly cash flow to live transactions and updates when TopBar peri
   expect(await screen.findByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   fireEvent.click(links[1]);
   const portfolioAfter = await screen.findByRole("region", { name: "Portfolio allocation" });
-  const portfolioLink = within(portfolioAfter).getByRole("link", { name: "See portfolio" });
+  const portfolioLink = within(portfolioAfter).getByRole("link", { name: "See Portfolio" });
   expect(portfolioLink).toHaveAttribute("href", "/portfolio#portfolio-list");
   fireEvent.click(portfolioLink);
   expect(await screen.findByRole("heading", { name: "Portfolio" })).toBeVisible();
@@ -513,14 +536,14 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   expect(table.getByLabelText("Bill name")).toHaveValue("Parking Pass");
   fireEvent.click(table.getByRole("button", { name: "Save" }));
 
-  expect(billsSection.queryByText("29 Dec 2026")).toBeNull();
-  expect(within(table.getByRole("rowheader", { name: "Token PLN" }).closest("tr")!).getByText("29")).toBeVisible();
+  expect(within(table.getByRole("rowheader", { name: "Token PLN" }).closest("tr")!).getByText("29 Dec 2026")).toBeVisible();
   // Card eligible total = Token PLN (500k); custom bill checkbox is interactive
   expect(within(billsSection.getByText("Card eligible").closest("div")!).getByText("Rp500.000")).toBeVisible();
   const customCheckbox = billsSection.getByRole("checkbox", { name: "Paid this period: Parking Pass" });
   expect(customCheckbox).not.toBeChecked();
   setState("ui", "datePeriod", "21-20");
   expect(customCheckbox).toBeChecked();
+  expect(within(table.getByRole("rowheader", { name: "Token PLN" }).closest("tr")!).getByText("29 Dec 2026")).toBeVisible();
 
   // Switch period to 1-30: Token PLN turns Unpaid (lastPaid 29 Nov), Tagihan HALO turns Paid (22 Dec)
   setState("ui", "datePeriod", "1-30");
@@ -552,13 +575,15 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   } finally {
     storage.mockRestore();
   }
-  expect(within(table.getByRole("rowheader", { name: "Parking Pass" }).closest("tr")!).getByText("15")).toBeVisible();
+  expect(within(table.getByRole("rowheader", { name: "Parking Pass" }).closest("tr")!).getByText("15 Dec 2026")).toBeVisible();
   fireEvent.click(table.getByRole("button", { name: "Edit Parking Pass" }));
+  expect(table.getByLabelText("Next payment")).toHaveValue("15");
   fireEvent.click(table.getByRole("button", { name: "Remove" }));
   expect(table.queryByRole("rowheader", { name: "Parking Pass" })).toBeNull();
 
   // Legacy ISO YYYY-MM-DD nextPayment in localStorage renders as day number only and pre-fills day on edit
   cleanup();
+  localStorage.clear();
   localStorage.setItem(
     "finly:planner:v1:test-user",
     JSON.stringify({
@@ -577,8 +602,7 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   fireEvent.click(legacyBillsSection.getByText("Bill checklist").closest("summary")!);
   const legacyTable = within(legacyBillsSection.getByRole("table"));
   const legacyPlnRow = within(legacyTable.getByRole("rowheader", { name: "Token PLN" }).closest("tr")!);
-  expect(legacyPlnRow.getByText("29")).toBeVisible();
-  expect(legacyPlnRow.queryByText("29 Dec 2026")).toBeNull();
+  expect(legacyPlnRow.getByText("29 Dec 2026")).toBeVisible();
   fireEvent.click(legacyPlnRow.getByRole("button", { name: "Edit Token PLN" }));
   expect(legacyTable.getByLabelText("Next payment")).toHaveValue("29");
 }, 30000);
@@ -733,6 +757,10 @@ it("updates portfolio basket allocations without touching live transactions", as
   saveEditor();
 
   const allocation = within(screen.getByRole("region", { name: "Portfolio allocation" }));
+  expect(allocation.getByRole("button", { name: /Metals ETF/ })).toHaveTextContent(
+    "12% · Rp1.800.000",
+  );
+  expect(allocation.getByRole("button", { name: /Cash/ })).toHaveTextContent("18% · Rp2.700.000");
   expect(allocation.getAllByText("Rp336.000").length).toBeGreaterThan(0);
   expect(allocation.getAllByText("Rp504.000").length).toBeGreaterThan(0);
 }, 30000);
@@ -814,6 +842,39 @@ it("shows the three income sources in the monthly cash flow legend", async () =>
   expect(rows().getByText("Gaji").nextElementSibling).toHaveTextContent("Rp0");
   expect(chart.getByText("Total income").nextElementSibling).toHaveTextContent("Rp3.250.000");
 });
+
+it("keeps the Bill checklist open state across route navigation", async () => {
+  renderRoute("/planner");
+  const getChecklistDetails = async () => {
+    const billsSection = within(await screen.findByRole("region", { name: "Recurring bills" }));
+    return billsSection.getByText("Bill checklist").closest("details")!;
+  };
+
+  const initialDetails = await getChecklistDetails();
+  expect(initialDetails).not.toHaveAttribute("open");
+
+  fireEvent.click(initialDetails.querySelector("summary")!);
+  await waitFor(() => expect(initialDetails).toHaveAttribute("open"));
+
+  // Navigate away to Dashboard and back to Planner
+  const nav = within(screen.getByRole("navigation"));
+  fireEvent.click(nav.getByRole("link", { name: "Dashboard" }));
+  expect(await screen.findByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+
+  fireEvent.click(nav.getByRole("link", { name: "Planner" }));
+  const returnedDetails = await getChecklistDetails();
+  expect(returnedDetails).toHaveAttribute("open");
+
+  // Collapsing it and navigating away preserves the collapsed state
+  fireEvent.click(returnedDetails.querySelector("summary")!);
+  await waitFor(() => expect(returnedDetails).not.toHaveAttribute("open"));
+
+  fireEvent.click(nav.getByRole("link", { name: "Dashboard" }));
+  expect(await screen.findByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+
+  fireEvent.click(nav.getByRole("link", { name: "Planner" }));
+  expect(await getChecklistDetails()).not.toHaveAttribute("open");
+}, 30000);
 
 it("hydrates remote scenario over stale local cache and retries failed remote saves", async () => {
   localStorage.setItem(

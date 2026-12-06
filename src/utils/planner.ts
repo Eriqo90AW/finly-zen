@@ -90,6 +90,48 @@ export function parseNextPaymentDay(value: string | number | null | undefined): 
   return null;
 }
 
+function parseYmdParts(ymd: string): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return { year, month, day };
+}
+
+export function resolveNextPaymentDate(
+  value: string | number | null | undefined,
+  period: { start: string; end: string },
+  paid: boolean,
+): string | null {
+  const day = parseNextPaymentDay(value);
+  if (day === null) return null;
+  const start = parseYmdParts(period.start);
+  const end = parseYmdParts(period.end);
+  if (!start || !end) return null;
+
+  let { year, month } =
+    start.year === end.year && start.month === end.month
+      ? start
+      : day >= start.day
+        ? start
+        : end;
+
+  if (paid) {
+    if (month === 12) {
+      year += 1;
+      month = 1;
+    } else {
+      month += 1;
+    }
+  }
+
+  const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const clampedDay = Math.min(day, maxDay);
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(clampedDay).padStart(2, "0")}`;
+}
+
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const toBasisPoints = (weight: number) => Math.round(weight * 100);
 

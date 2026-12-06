@@ -79,6 +79,28 @@ export function parseScenarioEdits(raw: unknown): ScenarioEdits | null {
 
 export const getPlannerStorageKey = (userId: string) => `finly:planner:v1:${userId}`;
 const getLegacyStorageKey = (userId: string) => `finly:end-to-end-portfolio:v1:${userId}`;
+const getBillChecklistOpenKey = (userId: string) =>
+  `finly:planner:bill-checklist-open:v1:${userId}`;
+
+export function readBillChecklistOpen(userId: string): boolean {
+  try {
+    const raw = localStorage.getItem(getBillChecklistOpenKey(userId));
+    if (raw === null) return false;
+    const parsed: unknown = JSON.parse(raw);
+    const result = z.boolean().safeParse(parsed);
+    return result.success ? result.data : false;
+  } catch {
+    return false;
+  }
+}
+
+export function persistBillChecklistOpen(userId: string, open: boolean): void {
+  try {
+    localStorage.setItem(getBillChecklistOpenKey(userId), JSON.stringify(open));
+  } catch {
+    // Ignore storage write errors (e.g., private browsing or quota limits)
+  }
+}
 
 export function readPlannerEdits(userId: string): { edits: ScenarioEdits; storageError: boolean } {
   const storageKey = getPlannerStorageKey(userId);

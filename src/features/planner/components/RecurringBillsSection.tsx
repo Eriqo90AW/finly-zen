@@ -1,6 +1,11 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
-import { parseNextPaymentDay, type RecurringBill } from "../../../utils/planner";
+import {
+  parseNextPaymentDay,
+  resolveNextPaymentDate,
+  type RecurringBill,
+} from "../../../utils/planner";
+import { persistBillChecklistOpen, readBillChecklistOpen } from "../model/plannerStorage";
 import { editorFocus } from "./EditorFields";
 import {
   currency,
@@ -11,6 +16,7 @@ import {
 } from "./PlannerCharts";
 
 export interface RecurringBillsSectionProps {
+  userId: string;
   bills: RecurringBill[];
   period: { start: string; end: string };
   isLedgerCashFlow: boolean;
@@ -87,7 +93,17 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
   const [editing, setEditing] = createSignal<RowDraft>();
   const [errors, setErrors] = createSignal<RowErrors>({});
   const [storageError, setStorageError] = createSignal(false);
+  const [checklistOpen, setChecklistOpen] = createSignal(readBillChecklistOpen(props.userId));
   let checklistDetails!: HTMLDetailsElement;
+
+  createEffect(() => {
+    setChecklistOpen(readBillChecklistOpen(props.userId));
+  });
+
+  function updateChecklistOpen(open: boolean) {
+    setChecklistOpen(open);
+    persistBillChecklistOpen(props.userId, open);
+  }
 
   const billColumns = {
     name: { label: "Bill", descending: false, value: (bill: RecurringBill) => bill.label },
@@ -100,7 +116,8 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
     nextPayment: {
       label: "Next payment",
       descending: false,
-      value: (bill: RecurringBill) => parseNextPaymentDay(bill.nextPayment),
+      value: (bill: RecurringBill) =>
+        resolveNextPaymentDate(bill.nextPayment, props.period, props.billPaid(bill)),
     },
     card: {
       label: "Card",
@@ -161,6 +178,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
     });
 
   function startAdd() {
+    updateChecklistOpen(true);
     if (checklistDetails) checklistDetails.open = true;
     setErrors({});
     setStorageError(false);
@@ -183,6 +201,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
   function startEdit(bill: RecurringBill) {
     const isSynced = props.isLedgerCashFlow && bill.source === "ledger";
     const nextDay = parseNextPaymentDay(bill.nextPayment);
+    updateChecklistOpen(true);
     if (checklistDetails) checklistDetails.open = true;
     setErrors({});
     setStorageError(false);
@@ -579,6 +598,8 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       </dl>
       <details
         ref={checklistDetails}
+        open={checklistOpen()}
+        onToggle={(event) => updateChecklistOpen(event.currentTarget.open)}
         class="group/bills min-w-0 rounded-xl border border-forest/15 bg-white"
       >
         <summary
@@ -721,10 +742,14 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                               </td>
                               <td class="whitespace-nowrap border-b border-forest/15 px-4 py-3 text-earth group-hover:bg-page-bg">
                                 <Show
-                                  when={parseNextPaymentDay(item().nextPayment)}
+                                  when={resolveNextPaymentDate(
+                                    item().nextPayment,
+                                    props.period,
+                                    props.billPaid(item()),
+                                  )}
                                   fallback="Not scheduled"
                                 >
-                                  {(day) => day()}
+                                  {(date) => <time datetime={date()}>{formatBillDate(date())}</time>}
                                 </Show>
                               </td>
                               <td class="border-b border-forest/15 px-4 py-2 group-hover:bg-page-bg">

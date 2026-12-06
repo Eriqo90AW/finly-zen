@@ -51,27 +51,28 @@ export function CashFlowAlluvial(props: {
   const shortfall = () => Math.max(0, -props.surplus);
   const total = () => props.income + shortfall();
   const sources = () => [
-    { name: "Income", value: props.income, color: "#286249", offset: 0 },
-    { name: "Shortfall", value: shortfall(), color: "#a65049", offset: props.income },
+    { name: "Income", value: props.income, color: "#1a4d2e", offset: 0 },
+    { name: "Shortfall", value: shortfall(), color: "#d47b5a", offset: props.income },
   ];
+  const incomeDotPalette = ["#1a4d2e", "#2d7d46", "#52c278"];
   const incomeSummary = () => {
-    const [income, deficit] = sources();
+    const [, deficit] = sources();
     return [
-      ...(props.incomeBreakdown ?? []).map(({ label, amount }) => ({
+      ...(props.incomeBreakdown ?? []).map(({ label, amount }, index) => ({
         name: label,
         value: amount,
-        color: income.color,
+        color: incomeDotPalette[index % incomeDotPalette.length],
       })),
       ...(deficit.value > 0 ? [deficit] : []),
     ];
   };
   const destinations = () => [
-    { name: "Expenses", value: props.expense, color: "#b58266", offset: 0 },
-    { name: "Reserve", value: props.reserve, color: "#b48b45", offset: props.expense },
+    { name: "Expenses", value: props.expense, color: "#d47b5a", offset: 0 },
+    { name: "Reserve", value: props.reserve, color: "#c29b38", offset: props.expense },
     {
       name: "Surplus",
       value: Math.max(0, props.surplus),
-      color: "#367958",
+      color: "#2c5364",
       offset: props.expense + props.reserve,
     },
   ];
@@ -120,18 +121,20 @@ export function CashFlowAlluvial(props: {
   });
 
   return (
-    <figure class="min-w-0">
+    <figure class="flex min-w-0 flex-1 flex-col justify-between gap-3">
       <figcaption class="sr-only">Monthly cash flow, in rupiah</figcaption>
-      <div class="mb-2 flex flex-wrap items-baseline gap-x-2 pl-1">
-        <span class="text-sm font-medium text-earth">Total income</span>
-        <strong class="wrap-anywhere text-lg font-bold tabular-nums text-forest sm:text-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-indigo-dark/20 bg-gradient-to-r from-slate-indigo-dark to-slate-indigo px-4 py-2.5 text-cream shadow-xs">
+        <span class="text-xs font-semibold uppercase tracking-[0.12em] text-cream/80">
+          Total income
+        </span>
+        <strong class="font-cormorant wrap-anywhere text-2xl font-bold leading-none tabular-nums text-cream sm:text-[1.7rem]">
           {currency(props.income)}
         </strong>
       </div>
       <Show
         when={total() > 0}
         fallback={
-          <p class="rounded-lg bg-sage px-4 py-5 text-sm text-forest">
+          <p class="rounded-xl border border-forest/12 bg-cream/75 px-4 py-5 text-sm text-earth">
             Add income, expenses, or a reserve to see the cash flow.
           </p>
         }
@@ -146,7 +149,7 @@ export function CashFlowAlluvial(props: {
           }}
         >
           <div class="relative">
-            <svg viewBox="0 0 320 180" preserveAspectRatio="none" class="h-40 w-full sm:h-48">
+            <svg viewBox="0 0 320 180" preserveAspectRatio="none" class="h-40 w-full sm:h-44">
               <For each={ribbons()}>
                 {(ribbon) => (
                   <svg
@@ -154,8 +157,8 @@ export function CashFlowAlluvial(props: {
                     aria-label={`${ribbon.label}: ${currency(ribbon.amount)}`}
                     tabindex={0}
                     overflow="visible"
-                    fill-opacity={activeFlow() === ribbon ? 0.85 : activeFlow() ? 0.22 : 0.44}
-                    class="cursor-default focus-visible:outline-2 focus-visible:outline-forest"
+                    fill-opacity={activeFlow() === ribbon ? 0.78 : activeFlow() ? 0.16 : 0.4}
+                    class="cursor-default transition-opacity duration-150 focus-visible:outline-2 focus-visible:outline-forest"
                     onPointerEnter={() => setHoveredFlow(ribbon.label)}
                     onPointerLeave={() => setHoveredFlow(undefined)}
                     onFocus={() => setFocusedFlow(ribbon.label)}
@@ -176,6 +179,7 @@ export function CashFlowAlluvial(props: {
                       }
                       width="9"
                       height={scale(node.value)}
+                      rx="3"
                       fill={node.color}
                     />
                   )}
@@ -187,6 +191,7 @@ export function CashFlowAlluvial(props: {
                       y={destinationY(node.offset, index())}
                       width="9"
                       height={scale(node.value)}
+                      rx="3"
                       fill={node.color}
                     />
                   )}
@@ -209,7 +214,7 @@ export function CashFlowAlluvial(props: {
               <For each={flowLabels()}>
                 {(label) => (
                   <span
-                    class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-forest/15 bg-white/95 px-2.5 py-0.5 text-base font-bold leading-tight text-forest tabular-nums sm:text-lg"
+                    class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-forest/15 bg-cream/95 px-3 py-1 text-sm font-bold leading-tight text-near-black shadow-sm tabular-nums sm:text-base"
                     style={{ top: cssPercent((label.y / 180) * 100) }}
                   >
                     {currency(label.amount)}
@@ -221,17 +226,17 @@ export function CashFlowAlluvial(props: {
               {(flow) => (
                 <div
                   aria-hidden="true"
-                  class="pointer-events-none absolute right-2 top-2 max-w-[calc(100%-1rem)] rounded-lg border border-forest/15 bg-white px-3 py-2 text-sm text-forest shadow-md"
+                  class="pointer-events-none absolute right-2 top-2 max-w-[calc(100%-1rem)] rounded-lg border border-forest/15 bg-cream px-3 py-2 text-sm text-near-black shadow-md"
                 >
-                  <p>{flow().label}</p>
-                  <p class="font-bold tabular-nums">{currency(flow().amount)}</p>
+                  <p class="text-xs font-medium text-earth">{flow().label}</p>
+                  <p class="font-bold tabular-nums text-forest">{currency(flow().amount)}</p>
                 </div>
               )}
             </Show>
           </div>
         </div>
       </Show>
-      <div class="mt-3 grid grid-cols-2 gap-3 border-t border-forest/15 pt-3 sm:gap-5">
+      <div class="grid gap-2.5 sm:grid-cols-2">
         <For
           each={[
             {
@@ -242,11 +247,14 @@ export function CashFlowAlluvial(props: {
           ]}
         >
           {(group) => (
-            <dl aria-label={group.label} class="grid content-start gap-2">
+            <dl
+              aria-label={group.label}
+              class="grid content-start gap-1.5 rounded-xl border border-ochre/20 bg-cream px-3.5 py-2.5"
+            >
               <For each={group.nodes}>
                 {(node) => (
                   <div class="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
-                    <dt class="inline-flex items-center gap-1.5 text-sm text-earth">
+                    <dt class="inline-flex items-center gap-2 text-xs font-medium text-earth sm:text-sm">
                       <span
                         aria-hidden="true"
                         class="size-2 shrink-0 rounded-full"
@@ -254,7 +262,7 @@ export function CashFlowAlluvial(props: {
                       />
                       {node.name}
                     </dt>
-                    <dd class="wrap-anywhere text-sm font-semibold tabular-nums text-forest">
+                    <dd class="wrap-anywhere text-xs font-semibold tabular-nums text-near-black sm:text-sm">
                       {currency(node.value)}
                     </dd>
                   </div>
@@ -265,8 +273,8 @@ export function CashFlowAlluvial(props: {
         </For>
       </div>
       <Show when={shortfall() > 0}>
-        <p class="mt-2 text-sm text-earth">
-          Red shows expenses or reserves that income doesn’t cover.
+        <p class="rounded-xl border border-terracotta/25 bg-terracotta/12 px-3.5 py-2 text-xs font-medium text-terracotta-dark">
+          Terracotta shows expenses or reserves that income doesn’t cover.
         </p>
       </Show>
     </figure>
@@ -275,25 +283,87 @@ export function CashFlowAlluvial(props: {
 
 export type ChartBar = { label: string; value: number; display: string; color?: string };
 
-export function BarRows(props: { rows: ChartBar[] }) {
+export function BarRows(props: { rows: ChartBar[]; cumulative?: boolean; scaleMax?: number }) {
   const maximum = () => Math.max(1, ...props.rows.map((row) => row.value));
   const minimum = () => Math.min(0, ...props.rows.map((row) => row.value));
   const scale = (value: number) => (value / (maximum() - minimum())) * 100;
+
+  const cumulativeMetrics = createMemo(() => {
+    let offset = 0;
+    const rows = props.rows.map((row) => {
+      const positiveValue = Math.max(0, row.value);
+      const resolvedColor = row.color ?? (row.value < 0 ? "#a65049" : palette[0]);
+      const item = { ...row, offset, positiveValue, resolvedColor };
+      offset += positiveValue;
+      return item;
+    });
+    const denominator = Math.max(props.scaleMax ?? 100, offset, 1);
+    return { rows, denominator };
+  });
+
+  const displayRows = createMemo(() => {
+    if (props.cumulative) {
+      const { rows, denominator } = cumulativeMetrics();
+      return rows.map((row, index) => ({
+        ...row,
+        color: row.resolvedColor,
+        leftPercent: (row.offset / denominator) * 100,
+        widthPercent: (row.positiveValue / denominator) * 100,
+        carriedSegments: rows
+          .slice(0, index)
+          .filter((prev) => prev.positiveValue > 0)
+          .map((prev) => ({
+            leftPercent: (prev.offset / denominator) * 100,
+            widthPercent: (prev.positiveValue / denominator) * 100,
+            color: prev.resolvedColor,
+          })),
+      }));
+    }
+    return props.rows.map((row) => ({
+      ...row,
+      color: row.color ?? (row.value < 0 ? "#a65049" : palette[0]),
+      leftPercent: scale(Math.min(row.value, 0) - minimum()),
+      widthPercent: scale(Math.abs(row.value)),
+      carriedSegments: [] as Array<{ leftPercent: number; widthPercent: number; color: string }>,
+    }));
+  });
+
   return (
     <dl class="grid gap-2.5">
-      <For each={props.rows}>
+      <For each={displayRows()}>
         {(row) => (
           <div class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm">
             <dt class="min-w-0 wrap-anywhere text-earth">{row.label}</dt>
             <dd class="contents">
               <span class="font-semibold tabular-nums text-forest">{row.display}</span>
-              <span aria-hidden="true" class="relative col-span-2 h-2 rounded-full bg-sage">
+              <span
+                aria-hidden="true"
+                class="relative col-span-2 h-2 overflow-hidden rounded-full bg-forest/10"
+              >
+                <For each={row.carriedSegments}>
+                  {(segment) => (
+                    <span
+                      data-bar-carried=""
+                      class="absolute top-0 h-2 border-r border-page-bg/60 opacity-60"
+                      style={{
+                        left: cssPercent(segment.leftPercent),
+                        width: cssPercent(segment.widthPercent),
+                        "background-color": segment.color,
+                      }}
+                    />
+                  )}
+                </For>
                 <span
-                  class="absolute h-2 rounded-full"
+                  data-bar-segment=""
+                  class="absolute top-0 h-2"
+                  classList={{
+                    "rounded-full": !props.cumulative,
+                    "rounded-r-full": !!props.cumulative,
+                  }}
                   style={{
-                    left: cssPercent(scale(Math.min(row.value, 0) - minimum())),
-                    width: cssPercent(scale(Math.abs(row.value))),
-                    "background-color": row.color ?? (row.value < 0 ? "#a65049" : palette[0]),
+                    left: cssPercent(row.leftPercent),
+                    width: cssPercent(row.widthPercent),
+                    "background-color": row.color,
                   }}
                 />
               </span>

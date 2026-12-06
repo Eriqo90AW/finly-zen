@@ -21,6 +21,7 @@ import {
   type ScenarioEdits,
 } from "../../../utils/planner";
 import AnnualReturnCard from "../components/AnnualReturnCard";
+import MonthlySurplusCard from "../components/MonthlySurplusCard";
 import {
   actionClass,
   BarRows,
@@ -29,7 +30,6 @@ import {
   benchmarkPercent,
   CashFlowAlluvial,
   cryptoColor,
-  cssPercent,
   currency,
   focusClass,
   formatBillDate,
@@ -202,8 +202,6 @@ function PlannerScenario(props: {
   const cash = () => scenario().cashFlow;
   const portfolio = () => scenario().portfolio;
   const result = createMemo(() => calculateScenario(scenario()));
-  const cashShare = (amount: number) =>
-    result().available > 0 ? (amount / result().available) * 100 : 0;
   const activeBasket = () => result().baskets.find((basket) => basket.id === selectedBasket());
   const visibleAssets = () =>
     result().assets.filter((asset) => !activeBasket() || asset.basketId === activeBasket()?.id);
@@ -405,13 +403,13 @@ function PlannerScenario(props: {
   };
 
   return (
-    <div class="mx-auto grid max-w-6xl gap-8 pb-20 font-outfit">
-      <header class="flex flex-wrap items-end justify-between gap-4 px-1 pt-2">
+    <div class="mx-auto grid max-w-6xl gap-5 pb-16 font-outfit">
+      <header class="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
-          <h1 class="font-cormorant text-4xl font-bold leading-none text-forest lg:text-5xl">
+          <h1 class="font-cormorant text-5xl font-bold leading-none text-forest lg:text-6xl">
             Planner
           </h1>
-          <p class="mt-2 leading-relaxed text-earth">
+          <p class="mt-1 text-sm leading-snug text-earth">
             Plan how to split your monthly cash between savings and investments.
           </p>
         </div>
@@ -456,19 +454,22 @@ function PlannerScenario(props: {
           </div>
         )}
       </Show>
-      <section aria-labelledby="planner-dashboard" class="grid min-w-0 gap-8">
+      <section aria-labelledby="planner-dashboard" class="grid min-w-0 gap-6">
         <h2 id="planner-dashboard" class="sr-only">
           Dashboard
         </h2>
-        <div class="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-          <section aria-labelledby="scenario-flow" class={`${sectionClass} relative group/editor`}>
+        <div class="grid min-w-0 items-center gap-6 xl:grid-cols-[minmax(0,1.28fr)_minmax(0,1fr)]">
+          <section
+            aria-labelledby="scenario-flow"
+            class={`${sectionClass} relative group/editor`}
+          >
             {editButton("cashFlow")}
-            <header class="pr-12 flex flex-wrap items-center justify-between gap-2">
+            <header class="flex flex-wrap items-start justify-between gap-3 pr-10">
               <div>
                 <h3 id="scenario-flow" class={subsectionHeadingClass}>
                   Monthly cash flow
                 </h3>
-                <p class="text-sm text-earth">
+                <p class="mt-0.5 text-xs font-medium text-earth">
                   {formatBillDate(props.period.start)} – {formatBillDate(props.period.end)}
                 </p>
               </div>
@@ -477,7 +478,10 @@ function PlannerScenario(props: {
               </A>
             </header>
             <Show when={props.isLedgerCashFlow && props.periodTransactionCount === 0}>
-              <p role="status" class="rounded-lg bg-sage px-4 py-3 text-sm text-forest">
+              <p
+                role="status"
+                class="rounded-xl border border-ochre/25 bg-sand/85 px-4 py-2.5 text-sm text-cedar-dark"
+              >
                 No transactions recorded for this period.
               </p>
             </Show>
@@ -490,72 +494,20 @@ function PlannerScenario(props: {
             />
           </section>
 
-          <section
-            aria-labelledby="scenario-split"
-            class="grid min-w-0 content-start gap-5 rounded-2xl bg-sand px-4 py-5 sm:p-6 relative group/editor"
-          >
-            {editButton("allocation")}
-            <header class="pr-12">
-              <h3 id="scenario-split" class={subsectionHeadingClass}>
-                Monthly surplus
-              </h3>
-              <p class={`${numberClass} mt-3 wrap-anywhere text-[clamp(2.25rem,6vw,3.5rem)] text-forest`}>
-                {currency(result().available)}
-              </p>
-              <p class="mt-1 text-sm text-earth">Available to save and invest each month</p>
-            </header>
-            <div aria-hidden="true" class="flex h-3 overflow-hidden rounded-full bg-sage">
-              <span
-                class="bg-[#4f8a77]"
-                style={{ width: cssPercent(cashShare(result().emergencyContribution)) }}
-              />
-              <span
-                class="bg-[#286249]"
-                style={{ width: cssPercent(cashShare(result().contribution)) }}
-              />
-            </div>
-            <dl class="grid grid-cols-2 gap-3 text-sm wrap-anywhere">
-              <div>
-                <dt class="text-earth">
-                  Savings · {Math.round(cashShare(result().emergencyContribution))}%
-                </dt>
-                <dd class="mt-1 font-semibold text-forest">
-                  {currency(result().emergencyContribution)}
-                </dd>
-              </div>
-              <div>
-                <dt class="text-earth">
-                  Portfolio · {Math.round(cashShare(result().contribution))}%
-                </dt>
-                <dd class="mt-1 font-semibold text-forest">{currency(result().contribution)}</dd>
-              </div>
-            </dl>
-            <Show when={result().contribution < cash().requestedContribution}>
-              <p role="status" class="text-xs text-earth">
-                Available surplus funds {currency(result().contribution)} of your{" "}
-                {currency(cash().requestedContribution)} portfolio plan.
-              </p>
-            </Show>
-            <div class="grid gap-2 border-t border-forest/15 pt-4">
-              <div class="flex flex-wrap justify-between gap-1 text-xs text-earth">
-                <span>Savings target</span>
-                <strong class="text-forest">{percent(fundProgress())}</strong>
-              </div>
-              <progress
-                class="h-2 w-full overflow-hidden rounded-full accent-forest"
-                max={result().target || 1}
-                value={Math.max(0, Math.min(cash().savingsBalance, result().target))}
-                aria-label="Savings progress"
-              />
-              <p class="text-xs text-earth">
-                <strong class="text-forest">{currency(cash().savingsBalance)}</strong> of{" "}
-                {currency(result().target)}
-              </p>
-            </div>
-          </section>
+          <MonthlySurplusCard
+            editButton={editButton("allocation")}
+            available={result().available}
+            emergencyContribution={result().emergencyContribution}
+            contribution={result().contribution}
+            requestedContribution={cash().requestedContribution}
+            savingsBalance={cash().savingsBalance}
+            target={result().target}
+            fundProgress={fundProgress()}
+          />
         </div>
 
         <RecurringBillsSection
+          userId={props.userId}
           bills={cash().bills}
           period={props.period}
           isLedgerCashFlow={props.isLedgerCashFlow}
@@ -581,7 +533,7 @@ function PlannerScenario(props: {
               </p>
             </div>
             <A href="/portfolio#portfolio-list" class={textLinkClass}>
-              See portfolio
+              See Portfolio
             </A>
           </header>
           <div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -617,7 +569,7 @@ function PlannerScenario(props: {
                         <span class="wrap-anywhere">{basket.name}</span>
                       </span>
                       <span class="wrap-anywhere text-right font-semibold tabular-nums">
-                        {percent(basket.weight)} · {currency(basket.monthly)}
+                        {percent(basket.weight)} · {currency(basket.capital)}
                       </span>
                     </button>
                   )}
@@ -645,9 +597,11 @@ function PlannerScenario(props: {
                 fallback={<p class="text-sm text-earth">No assets in this view.</p>}
               >
                 <BarRows
+                  cumulative
+                  scaleMax={100}
                   rows={visibleAssets().map((asset) => ({
                     label: `${asset.symbol} · ${percent(asset.weight)}`,
-                    value: asset.monthly,
+                    value: asset.weight,
                     display: currency(asset.monthly),
                     color: basketColors().get(asset.basketId),
                   }))}

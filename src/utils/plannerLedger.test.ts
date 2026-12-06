@@ -6,6 +6,7 @@ import {
   calculateScenario,
   FIXED_SAVINGS_TARGET,
   parseNextPaymentDay,
+  resolveNextPaymentDate,
   type Scenario,
   type ScenarioEdits,
 } from "./planner";
@@ -260,6 +261,28 @@ describe("plannerLedger", () => {
     expect(parseNextPaymentDay("abc")).toBeNull();
     expect(parseNextPaymentDay("")).toBeNull();
     expect(parseNextPaymentDay(null)).toBeNull();
+  });
+
+  it("resolves nextPayment day numbers to period and paid-aware dates", () => {
+    const crossMonthPeriod = { start: "2026-11-21", end: "2026-12-20" };
+    expect(resolveNextPaymentDate("29", crossMonthPeriod, true)).toBe("2026-12-29");
+    expect(resolveNextPaymentDate("29", crossMonthPeriod, false)).toBe("2026-11-29");
+    expect(resolveNextPaymentDate("2", crossMonthPeriod, true)).toBe("2027-01-02");
+    expect(resolveNextPaymentDate("5", crossMonthPeriod, false)).toBe("2026-12-05");
+
+    const calendarPeriod = { start: "2026-12-01", end: "2026-12-31" };
+    expect(resolveNextPaymentDate("15", calendarPeriod, false)).toBe("2026-12-15");
+    expect(resolveNextPaymentDate("15", calendarPeriod, true)).toBe("2027-01-15");
+
+    const febPeriod = { start: "2027-02-01", end: "2027-02-28" };
+    expect(resolveNextPaymentDate("31", febPeriod, false)).toBe("2027-02-28");
+    expect(resolveNextPaymentDate("31", febPeriod, true)).toBe("2027-03-31");
+
+    expect(resolveNextPaymentDate("2026-12-29", crossMonthPeriod, true)).toBe("2026-12-29");
+    expect(resolveNextPaymentDate(null, crossMonthPeriod, false)).toBeNull();
+    expect(resolveNextPaymentDate("", crossMonthPeriod, false)).toBeNull();
+    expect(resolveNextPaymentDate("0", crossMonthPeriod, false)).toBeNull();
+    expect(resolveNextPaymentDate("32", crossMonthPeriod, false)).toBeNull();
   });
 
   it("resolves savingsBalance by periodKey and fixes savings target at Rp35.000.000", () => {
