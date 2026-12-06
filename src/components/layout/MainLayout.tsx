@@ -1,4 +1,4 @@
-import { ParentProps, createEffect, createSignal, Show } from "solid-js";
+import { type ParentProps, createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
@@ -11,7 +11,7 @@ const scrollPositions: Record<string, number> = {};
 
 const MainLayout = (props: ParentProps) => {
   const location = useLocation();
-  let mainRef: HTMLDivElement | undefined;
+  let mainRef: HTMLElement | undefined;
   const [sidebarOpen, setSidebarOpen] = createSignal(false);
 
   // Close mobile sidebar on route change
@@ -27,15 +27,34 @@ const MainLayout = (props: ParentProps) => {
     }
   };
 
-  // Restore the scroll position when pathname changes
   createEffect(() => {
     const path = location.pathname;
-    
-    // Use requestAnimationFrame to ensure the DOM has updated with the new route content
-    requestAnimationFrame(() => {
-      if (mainRef) {
-        mainRef.scrollTop = scrollPositions[path] || 0;
+    const fragment = location.hash.slice(1);
+    const main = mainRef;
+    if (!main) return;
+
+    let observer: MutationObserver | undefined;
+    const scrollToTarget = () => {
+      const target = document.getElementById(fragment);
+      if (!target || !main.contains(target)) return false;
+      target.scrollIntoView();
+      observer?.disconnect();
+      return true;
+    };
+
+    const frame = requestAnimationFrame(() => {
+      if (!fragment) {
+        main.scrollTop = scrollPositions[path] ?? 0;
+      } else if (!scrollToTarget()) {
+        // The lazy route can mount after navigation has already updated the URL.
+        observer = new MutationObserver(scrollToTarget);
+        observer.observe(main, { childList: true, subtree: true });
       }
+    });
+
+    onCleanup(() => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
     });
   });
 

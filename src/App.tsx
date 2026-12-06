@@ -1,9 +1,28 @@
-import { ParentProps, Show, Suspense, onMount, createSignal, createEffect } from "solid-js";
+import { type ParentProps, Show, Suspense, onCleanup, onMount, createSignal, createEffect } from "solid-js";
 import MainLayout from "./components/layout/MainLayout";
-import { state, setupPersistence, loadSyncedBudgets, clearBudgetSync } from "./store";
-import { setupPortfolioPersistence, loadPortfolios } from "./store/portfolioStore";
-import { setupPriceAlertPersistence } from "./store/priceAlertStore";
-import { setupIntelligencePersistence } from "./store/intelligenceStore";
+import {
+  state,
+  setupPersistence,
+  loadSyncedBudgets,
+  clearBudgetSync,
+  applySyncedAppPreferences,
+} from "./store";
+import {
+  loadPortfolios,
+  applySyncedPortfolioPreferences,
+} from "./store/portfolioStore";
+import { loadSyncedPriceAlerts, resetPriceAlertState } from "./store/priceAlertStore";
+import {
+  applySyncedIntelligenceProfile,
+  setupIntelligencePersistence,
+} from "./store/intelligenceStore";
+import {
+  flushPendingPreferences,
+  loadUserPreferences,
+  refreshUserPreferences,
+  resetPreferencesState,
+} from "./store/preferencesStore";
+import type { UserPreferences } from "./types";
 import { fetchUsdRate } from "./data/portfolioData";
 import { resolveUserId } from "./lib/userSession";
 import { setUsdRateOnce } from "./utils/format";
@@ -21,17 +40,51 @@ import {
 
 const AppContent = (props: ParentProps) => {
   setupPersistence();
-  setupPortfolioPersistence();
-  setupPriceAlertPersistence();
   setupIntelligencePersistence();
 
   const location = useLocation();
   const { user, isAuthenticated, isLoading } = useAuth();
   const [needsOnboarding, setNeedsOnboarding] = createSignal(false);
 
+  const hydrateAccountPreferences = (prefs: UserPreferences) => {
+    applySyncedAppPreferences(prefs);
+    applySyncedPortfolioPreferences(prefs);
+    applySyncedIntelligenceProfile(prefs.uiPrefs.activeHermesProfile);
+  };
+
   onMount(async () => {
     const rate = await fetchUsdRate();
     setUsdRateOnce(rate);
+  });
+
+  onMount(() => {
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") {
+        void flushPendingPreferences();
+        return;
+      }
+      const uid = user()?.id;
+      if (uid && !isLoading()) {
+        void refreshUserPreferences(uid, hydrateAccountPreferences);
+        void loadSyncedPriceAlerts(uid, 30_000);
+      }
+    };
+
+    const handlePageHide = () => {
+      void flushPendingPreferences();
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    window.addEventListener("pagehide", handlePageHide);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+
+    onCleanup(() => {
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      window.removeEventListener("pagehide", handlePageHide);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    });
   });
 
   createEffect(() => {
@@ -46,9 +99,13 @@ const AppContent = (props: ParentProps) => {
     if (u && !isLoading()) {
       checkUserAccounts(u.id);
       void loadSyncedBudgets(u.id);
+      void loadUserPreferences(u.id, hydrateAccountPreferences);
+      void loadSyncedPriceAlerts(u.id);
     } else {
       setNeedsOnboarding(false);
       clearBudgetSync();
+      resetPreferencesState();
+      resetPriceAlertState();
     }
   });
 

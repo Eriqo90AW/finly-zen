@@ -33,7 +33,7 @@ export const ledgerScenarioReaders: ScenarioReaders = {
       };
     }
 
-    const { inputs, periodTransactionCount } = buildLedgerCashFlow(
+    const { inputs, periodTransactionCount, incomeBreakdown } = buildLedgerCashFlow(
       transactions(),
       period,
       ledgerCashFlowDefaults,
@@ -46,6 +46,7 @@ export const ledgerScenarioReaders: ScenarioReaders = {
       asOf: period.end,
       data: {
         inputs,
+        incomeBreakdown,
         periodTransactionCount,
         warning: error ?? undefined,
         retry: error

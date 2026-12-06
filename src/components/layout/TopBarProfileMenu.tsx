@@ -3,6 +3,8 @@ import { Show, createSignal, onCleanup, onMount } from "solid-js";
 import { useAuth } from "../../context/authContext";
 import { resetAppState, state } from "../../store";
 import { resetPortfolioState } from "../../store/portfolioStore";
+import { flushPendingPreferences, resetPreferencesState } from "../../store/preferencesStore";
+import { resetPriceAlertState } from "../../store/priceAlertStore";
 
 const TopBarProfileMenu = () => {
   const navigate = useNavigate();
@@ -26,9 +28,12 @@ const TopBarProfileMenu = () => {
 
   const handleSignOut = async () => {
     setIsProfileMenuOpen(false);
+    await flushPendingPreferences();
     await signOut();
     resetAppState();
     resetPortfolioState();
+    resetPreferencesState();
+    resetPriceAlertState();
     navigate("/", { replace: true });
   };
 

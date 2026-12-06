@@ -81,8 +81,12 @@ export const formatBaseToText = (val: number, denom: Denomination): string => {
   return val.toString();
 };
 
-export const getStoredPresetKey = (ticker: string | undefined, fallback: PresetKey): PresetKey => {
-  const stored = ticker ? localStorage.getItem(`dcf_preset_${ticker.toLowerCase()}`) : null;
+export const getStoredPresetKey = (
+  ticker: string | undefined,
+  fallback: PresetKey,
+  dcfPresets: Record<string, PresetKey> = {},
+): PresetKey => {
+  const stored = ticker ? dcfPresets[ticker.toLowerCase()] : undefined;
   if (stored === "conservative" || stored === "standard" || stored === "aggressive") {
     return stored;
   }

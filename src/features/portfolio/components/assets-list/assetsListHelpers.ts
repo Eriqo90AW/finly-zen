@@ -5,47 +5,6 @@ export type AssetSortKey = "ticker" | "value" | "price" | "gain" | "allocation";
 export type SortOrder = "asc" | "desc";
 export type WeightFilter = "underweight" | "overweight";
 
-const SORT_BY_KEY = "finly_zen_assets_sort_by";
-const SORT_ORDER_KEY = "finly_zen_assets_sort_order";
-
-const VALID_SORT_KEYS: readonly AssetSortKey[] = [
-  "ticker",
-  "value",
-  "price",
-  "gain",
-  "allocation",
-];
-
-export const getSavedSortBy = (): AssetSortKey => {
-  try {
-    const saved = localStorage.getItem(SORT_BY_KEY);
-    if (saved && (VALID_SORT_KEYS as readonly string[]).includes(saved)) {
-      return saved as AssetSortKey;
-    }
-    return "value";
-  } catch {
-    return "value";
-  }
-};
-
-export const getSavedSortOrder = (): SortOrder => {
-  try {
-    const saved = localStorage.getItem(SORT_ORDER_KEY);
-    return saved === "asc" || saved === "desc" ? saved : "desc";
-  } catch {
-    return "desc";
-  }
-};
-
-export const saveAssetSort = (key: AssetSortKey, order: SortOrder): void => {
-  try {
-    localStorage.setItem(SORT_BY_KEY, key);
-    localStorage.setItem(SORT_ORDER_KEY, order);
-  } catch (e) {
-    console.warn("localStorage sorting persistence failed:", e);
-  }
-};
-
 export const getActiveAssetPrice = (
   asset: PortfolioAsset,
   session: string,

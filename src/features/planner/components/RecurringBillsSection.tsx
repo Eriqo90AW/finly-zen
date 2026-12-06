@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
-import type { RecurringBill } from "../../../utils/planner";
+import { parseNextPaymentDay, type RecurringBill } from "../../../utils/planner";
 import { editorFocus } from "./EditorFields";
 import {
   currency,
@@ -34,8 +34,7 @@ interface RowDraft {
   amountRaw: string;
   amount: number;
   lastPaid: string | null;
-  nextPayment: string | null;
-  note: string;
+  nextPaymentRaw: string;
   cardEligible: boolean;
   paidInPeriod: boolean;
   period: RecurringBillsSectionProps["period"];
@@ -45,7 +44,20 @@ interface RowDraft {
 interface RowErrors {
   label?: string;
   amount?: string;
-  note?: string;
+  nextPayment?: string;
+}
+
+function parseNextPaymentInput(raw: string): { value: string | null; error?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return { value: null };
+  if (!/^\d+$/.test(trimmed)) {
+    return { value: null, error: "Enter a day from 1 to 31." };
+  }
+  const day = Number(trimmed);
+  if (!Number.isInteger(day) || day < 1 || day > 31) {
+    return { value: null, error: "Enter a day from 1 to 31." };
+  }
+  return { value: String(day) };
 }
 
 const inlineInput =
@@ -88,7 +100,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
     nextPayment: {
       label: "Next payment",
       descending: false,
-      value: (bill: RecurringBill) => bill.nextPayment ?? null,
+      value: (bill: RecurringBill) => parseNextPaymentDay(bill.nextPayment),
     },
     card: {
       label: "Card",
@@ -160,8 +172,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       amountRaw: "0",
       amount: 0,
       lastPaid: null,
-      nextPayment: null,
-      note: "",
+      nextPaymentRaw: "",
       cardEligible: false,
       paidInPeriod: false,
       period: props.period,
@@ -171,6 +182,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
 
   function startEdit(bill: RecurringBill) {
     const isSynced = props.isLedgerCashFlow && bill.source === "ledger";
+    const nextDay = parseNextPaymentDay(bill.nextPayment);
     if (checklistDetails) checklistDetails.open = true;
     setErrors({});
     setStorageError(false);
@@ -182,8 +194,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       amountRaw: formatMoneyValue(bill.amount, "IDR", { allowDecimal: false }),
       amount: bill.amount,
       lastPaid: bill.lastPaid ?? null,
-      nextPayment: bill.nextPayment ?? null,
-      note: bill.note ?? "",
+      nextPaymentRaw: nextDay !== null ? String(nextDay) : "",
       cardEligible: bill.cardEligible,
       paidInPeriod: props.billPaid(bill),
       period: props.period,
@@ -233,7 +244,8 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       const amountCheck = parseWholeRupiah(current.amountRaw);
       if (amountCheck.error) nextErrors.amount = amountCheck.error;
     }
-    if (current.note.length > 80) nextErrors.note = "Use 80 characters or fewer.";
+    const nextPaymentCheck = parseNextPaymentInput(current.nextPaymentRaw);
+    if (nextPaymentCheck.error) nextErrors.nextPayment = nextPaymentCheck.error;
 
     setErrors(nextErrors);
     if (nextErrors.label) {
@@ -244,8 +256,8 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       focusId("bill-inline-amount");
       return;
     }
-    if (nextErrors.note) {
-      focusId("bill-inline-note");
+    if (nextErrors.nextPayment) {
+      focusId("bill-inline-next");
       return;
     }
 
@@ -264,8 +276,8 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       label: current.isSynced ? base!.label : current.label.trim(),
       amount: current.isSynced ? base!.amount : current.amount,
       lastPaid: current.isSynced ? base!.lastPaid : current.lastPaid,
-      nextPayment: current.nextPayment,
-      note: current.note.trim(),
+      nextPayment: nextPaymentCheck.value,
+      note: base?.note ?? "",
       cardEligible: current.cardEligible,
     };
 
@@ -316,12 +328,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
           <div class="grid gap-1.5">
             <Show
               when={!draft().isSynced}
-              fallback={
-                <div>
-                  <span class="block font-semibold text-forest">{draft().label}</span>
-                  <span class="text-xs text-earth">Synced from recurring transactions</span>
-                </div>
-              }
+              fallback={<span class="block py-2 font-semibold text-forest">{draft().label}</span>}
             >
               <div>
                 <input
@@ -356,34 +363,6 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                 </Show>
               </div>
             </Show>
-            <div>
-              <input
-                id="bill-inline-note"
-                type="text"
-                maxlength={80}
-                aria-label="Note (optional)"
-                aria-invalid={!!errors().note}
-                aria-describedby={errors().note ? "bill-inline-note-error" : undefined}
-                placeholder="Note (optional)"
-                class={inlineInput}
-                value={draft().note}
-                onInput={(event) => {
-                  const value = event.currentTarget.value;
-                  patchDraft({ note: value });
-                  setErrors((prev) => ({
-                    ...prev,
-                    note: value.length > 80 ? "Use 80 characters or fewer." : undefined,
-                  }));
-                }}
-              />
-              <Show when={errors().note}>
-                {(msg) => (
-                  <p id="bill-inline-note-error" class="mt-1 text-xs text-[#991b1b]">
-                    {msg()}
-                  </p>
-                )}
-              </Show>
-            </div>
           </div>
         </th>
         <td class="min-w-36 border-b border-forest/15 px-3 py-2.5 align-top">
@@ -445,15 +424,35 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
             />
           </Show>
         </td>
-        <td class="min-w-36 border-b border-forest/15 px-3 py-2.5 align-top">
+        <td class="min-w-28 border-b border-forest/15 px-3 py-2.5 align-top">
           <input
             id="bill-inline-next"
-            type="date"
+            type="text"
+            inputmode="numeric"
+            maxlength={2}
+            autocomplete="off"
             aria-label="Next payment"
-            class={inlineInput}
-            value={draft().nextPayment ?? ""}
-            onChange={(event) => patchDraft({ nextPayment: event.currentTarget.value || null })}
+            aria-invalid={!!errors().nextPayment}
+            aria-describedby={errors().nextPayment ? "bill-inline-next-error" : undefined}
+            placeholder="1–31"
+            class={inlineInput + " tabular-nums"}
+            value={draft().nextPaymentRaw}
+            onInput={(event) => {
+              const value = event.currentTarget.value;
+              patchDraft({ nextPaymentRaw: value });
+              setErrors((prev) => ({
+                ...prev,
+                nextPayment: parseNextPaymentInput(value).error,
+              }));
+            }}
           />
+          <Show when={errors().nextPayment}>
+            {(msg) => (
+              <p id="bill-inline-next-error" class="mt-1 text-xs text-[#991b1b]">
+                {msg()}
+              </p>
+            )}
+          </Show>
         </td>
         <td class="border-b border-forest/15 px-3 py-2.5 align-top">
           <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-forest/15 bg-white px-2.5 text-xs font-semibold text-forest">
@@ -472,7 +471,6 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
             when={!draft().isSynced}
             fallback={
               <span
-                title="Synced from recurring transactions"
                 class="inline-flex min-h-11 min-w-24 items-center gap-2 rounded-lg px-3 text-sm font-semibold"
                 classList={{
                   "bg-sage text-forest": draft().paidInPeriod,
@@ -712,11 +710,6 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                                     {item().note}
                                   </span>
                                 </Show>
-                                <Show when={props.isLedgerCashFlow && item().source === "ledger"}>
-                                  <span class="mt-1 inline-block rounded bg-sage px-1.5 py-0.5 text-[11px] font-medium text-forest">
-                                    Synced
-                                  </span>
-                                </Show>
                               </th>
                               <td class="whitespace-nowrap border-b border-forest/15 px-4 py-3 text-right font-medium text-forest group-hover:bg-page-bg">
                                 {currency(item().amount)}
@@ -727,8 +720,11 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                                 </Show>
                               </td>
                               <td class="whitespace-nowrap border-b border-forest/15 px-4 py-3 text-earth group-hover:bg-page-bg">
-                                <Show when={item().nextPayment} fallback="Not scheduled">
-                                  {(date) => <time datetime={date()}>{formatBillDate(date())}</time>}
+                                <Show
+                                  when={parseNextPaymentDay(item().nextPayment)}
+                                  fallback="Not scheduled"
+                                >
+                                  {(day) => day()}
                                 </Show>
                               </td>
                               <td class="border-b border-forest/15 px-4 py-2 group-hover:bg-page-bg">
@@ -761,7 +757,6 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                                   when={!(props.isLedgerCashFlow && item().source === "ledger")}
                                   fallback={
                                     <span
-                                      title="Synced from recurring transactions"
                                       class="inline-flex min-h-11 min-w-24 items-center gap-2 rounded-lg px-3 text-sm font-semibold"
                                       classList={{
                                         "bg-sage text-forest": props.billPaid(item()),

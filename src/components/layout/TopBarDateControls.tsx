@@ -3,7 +3,7 @@ import ChevronRightIcon from "@suid/icons-material/ChevronRight";
 import CalendarRange from "lucide-solid/icons/calendar-range";
 import ChevronDown from "lucide-solid/icons/chevron-down";
 import { type Accessor, createMemo } from "solid-js";
-import { nextMonth, prevMonth, setState, state } from "../../store";
+import { nextMonth, prevMonth, setDatePeriod, state } from "../../store";
 import type { DatePeriod } from "../../types";
 import { getDateRange } from "../../utils/date";
 import { type SelectOption, SimpleSelect } from "../ui";
@@ -46,7 +46,7 @@ const PeriodSelect = (props: PeriodSelectProps) => {
     <SimpleSelect
       options={options()}
       value={state.ui.datePeriod}
-      onChange={(value) => setState("ui", "datePeriod", value as DatePeriod)}
+      onChange={(value) => setDatePeriod(value as DatePeriod)}
       ariaLabel="Select date period"
       sameWidth={false}
       placement={props.compact ? "bottom-end" : "bottom-start"}
@@ -74,11 +74,11 @@ const PeriodSelect = (props: PeriodSelectProps) => {
 
 const MonthNavigation = (props: TopBarDateControlsProps & { compact?: boolean }) => {
   const arrowClass = props.compact
-    ? "grid size-9 shrink-0 place-items-center rounded-lg bg-sage/40 text-forest"
-    : "grid size-9 shrink-0 place-items-center rounded-xl border border-forest/5 text-forest hover:bg-sage/50";
+    ? "grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg bg-sage/40 text-forest"
+    : "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-forest/5 text-forest hover:bg-sage/50";
 
   return (
-    <div class="flex items-center gap-1.5">
+    <div class={`flex items-center ${props.compact ? "gap-1 sm:gap-1.5" : "gap-1.5"}`}>
       <button type="button" aria-label="Previous month" class={arrowClass} onClick={prevMonth}>
         <ChevronLeftIcon fontSize={props.compact ? "small" : "medium"} />
       </button>
@@ -88,14 +88,17 @@ const MonthNavigation = (props: TopBarDateControlsProps & { compact?: boolean })
         aria-controls="topbar-month-picker"
         aria-expanded={props.pickerOpen}
         onClick={(event) => props.onOpenPicker(event.currentTarget)}
-        class={
+        class={`grid min-h-9 shrink-0 cursor-pointer items-center whitespace-nowrap text-center font-outfit font-bold text-forest hover:bg-sage/40 ${
           props.compact
-            ? "flex min-h-9 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 font-outfit text-xs font-bold text-forest hover:bg-sage/40"
-            : "flex min-h-9 items-center gap-1 whitespace-nowrap rounded-xl px-2 font-outfit text-lg font-bold text-forest hover:bg-sage/40"
-        }
+            ? "w-32 grid-cols-[0.75rem_1fr_0.75rem] rounded-lg px-1 text-xs"
+            : "w-48 grid-cols-[1rem_1fr_1rem] rounded-xl px-2 text-lg"
+        }`}
       >
-        {props.formattedDate()}
-        <ChevronDown aria-hidden="true" class="size-4 shrink-0 text-forest/70" />
+        <span class="col-start-2 row-start-1">{props.formattedDate()}</span>
+        <ChevronDown
+          aria-hidden="true"
+          class={`col-start-3 row-start-1 text-forest/70 ${props.compact ? "size-3" : "size-4"}`}
+        />
       </button>
       <button type="button" aria-label="Next month" class={arrowClass} onClick={nextMonth}>
         <ChevronRightIcon fontSize={props.compact ? "small" : "medium"} />

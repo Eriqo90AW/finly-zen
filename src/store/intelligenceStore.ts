@@ -11,6 +11,7 @@ import {
   applyAccountToDrafts,
   applyDateToDrafts,
 } from "./intelligencePersistence";
+import { updateUserPreferences } from "./preferencesStore";
 
 export const [intelligenceState, setIntelligenceState] =
   createStore<IntelligenceState>(DEFAULT_INTELLIGENCE_STATE);
@@ -35,12 +36,23 @@ export function setupIntelligencePersistence() {
   });
 }
 
+export function applySyncedIntelligenceProfile(profile: string) {
+  if (!profile) return;
+  if (intelligenceState.activeProfile !== profile) {
+    setIntelligenceState("activeProfile", profile);
+  }
+  if (!intelligenceState.profileMessages[profile]) {
+    setIntelligenceState("profileMessages", profile, []);
+  }
+}
+
 export function setActiveProfile(profile: string) {
   if (intelligenceState.activeProfile !== profile) {
     setIntelligenceState("activeProfile", profile);
     if (!intelligenceState.profileMessages[profile]) {
       setIntelligenceState("profileMessages", profile, []);
     }
+    updateUserPreferences({ uiPrefs: { activeHermesProfile: profile } });
   }
 }
 

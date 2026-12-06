@@ -5,7 +5,7 @@ import { isTransferTransaction } from "./transferUtils";
 
 export type LedgerCashFlowDefaults = Pick<
   CashFlowPlan,
-  "reserve" | "requestedContribution" | "savingsBalance" | "targetMonths" | "savingsRate"
+  "reserve" | "requestedContribution" | "savingsBalance" | "savingsRate"
 >;
 
 export function periodBoundsFromYmd(period: { start: string; end: string }): {
@@ -47,6 +47,31 @@ export function groupTransactionsByCategory(
       amount,
     }))
     .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
+}
+
+function summarizeIncome(transactions: readonly Transaction[]): MoneyLine[] {
+  const gaji = { id: "gaji", label: "Gaji", amount: 0 };
+  const bulanan = { id: "bulanan-om-rudi", label: "Bulanan Om Rudi", amount: 0 };
+  const refunds = { id: "transfer-refunds", label: "Transfer Refunds", amount: 0 };
+  const other = { id: "other-income", label: "Other income", amount: 0 };
+
+  for (const tx of transactions) {
+    if (tx.type !== "income" || !Number.isFinite(tx.amount)) continue;
+    const category = tx.category?.trim().toLowerCase();
+    const name = tx.name.toLowerCase().replace(/\s+/g, " ");
+
+    if (category === "transfer") {
+      refunds.amount += tx.amount;
+    } else if (/\bbulanan om rudi\b/.test(name) || category === "bulanan om rudi") {
+      bulanan.amount += tx.amount;
+    } else if (category === "salary" || category === "gaji" || /\bgaji\b/.test(name)) {
+      gaji.amount += tx.amount;
+    } else {
+      other.amount += tx.amount;
+    }
+  }
+
+  return other.amount === 0 ? [gaji, bulanan, refunds] : [gaji, bulanan, refunds, other];
 }
 
 export function deriveLedgerRecurringBills(
@@ -103,7 +128,7 @@ export function buildLedgerCashFlow(
   allTransactions: readonly Transaction[],
   period: { start: string; end: string },
   defaults: LedgerCashFlowDefaults,
-): { inputs: CashFlowPlan; periodTransactionCount: number } {
+): { inputs: CashFlowPlan; periodTransactionCount: number; incomeBreakdown: MoneyLine[] } {
   const nonTransfers = allTransactions.filter((tx) => !isTransferTransaction(tx));
   const bounds = periodBoundsFromYmd(period);
   const periodTxs = nonTransfers.filter((tx) => isDateInRange(tx.date, bounds.start, bounds.end));
@@ -116,5 +141,6 @@ export function buildLedgerCashFlow(
       ...defaults,
     },
     periodTransactionCount: periodTxs.length,
+    incomeBreakdown: summarizeIncome(periodTxs),
   };
 }

@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { SolidApexCharts } from "solid-apexcharts";
 import OpenInFullRoundedIcon from "@suid/icons-material/OpenInFullRounded";
+import { preferencesState, updateUserPreferences } from "../../../store/preferencesStore";
 import type { FinancialPerformanceChartProps } from "../../../types";
 import {
   buildPerformanceChartOptions,
@@ -11,9 +12,17 @@ import {
 import { FinancialPerformanceModal } from "./modals/FinancialPerformanceModal";
 
 export const FinancialPerformanceChart = (props: FinancialPerformanceChartProps) => {
-  const [periodType, setPeriodType] = createSignal<PerformancePeriod>(
-    (localStorage.getItem("finly_performance_chart_period") as PerformancePeriod) || "annual",
-  );
+  const periodType = (): PerformancePeriod =>
+    preferencesState.prefs.uiPrefs.markets.performanceChartPeriod;
+  const setPeriodType = (period: PerformancePeriod) => {
+    updateUserPreferences({
+      uiPrefs: {
+        markets: {
+          performanceChartPeriod: period,
+        },
+      },
+    });
+  };
   const [isModalOpen, setIsModalOpen] = createSignal(false);
   const [activeMetrics, setActiveMetrics] = createSignal<Set<PerformanceMetric>>(
     new Set(["revenue", "earnings"]),
@@ -32,10 +41,6 @@ export const FinancialPerformanceChart = (props: FinancialPerformanceChartProps)
       return next;
     });
   };
-
-  createEffect(() => {
-    localStorage.setItem("finly_performance_chart_period", periodType());
-  });
 
   createEffect(() => {
     if (isModalOpen()) {

@@ -1,5 +1,6 @@
 import { createMemo, createSignal } from "solid-js";
 import { quickPortfolioSearch, setQuickPortfolioSearch } from "../../../../store/portfolioStore";
+import { preferencesState, updateUserPreferences } from "../../../../store/preferencesStore";
 import type { PortfolioAsset } from "../../../../types";
 import { parseLocaleFloat } from "../../model/quickPortfolioFormatters";
 import type {
@@ -7,7 +8,6 @@ import type {
   EditingCell,
   NewRowDraft,
   SortKey,
-  SortOrder,
 } from "../../types";
 import {
   buildFilterCategories,
@@ -16,13 +16,6 @@ import {
   filterAssets,
   formatEditableStartValue,
   getNextSortOrder,
-  readAssetTypeFilter,
-  readHideFxRate,
-  readSortBy,
-  readSortOrder,
-  saveAssetTypeFilter,
-  saveHideFxRate,
-  saveSortPrefs,
   sortAssets,
 } from "./quickPortfolioTableHelpers";
 
@@ -50,11 +43,12 @@ export interface UseQuickPortfolioTableProps {
 }
 
 export const useQuickPortfolioTable = (props: UseQuickPortfolioTableProps) => {
-  const [hideFxRate, setHideFxRate] = createSignal<boolean>(readHideFxRate());
-  const [previousHideFxRateState, setPreviousHideFxRateState] = createSignal<boolean | null>(null);
-  const [sortBy, setSortBy] = createSignal<SortKey>(readSortBy());
-  const [sortOrder, setSortOrder] = createSignal<SortOrder>(readSortOrder());
-  const [selectedAssetType, setSelectedAssetType] = createSignal<string>(readAssetTypeFilter());
+  const [temporaryShowFx, setTemporaryShowFx] = createSignal(false);
+  const hideFxRate = () =>
+    temporaryShowFx() ? false : preferencesState.prefs.uiPrefs.quickPortfolio.hideFxRate;
+  const sortBy = () => preferencesState.prefs.uiPrefs.quickPortfolio.sortBy;
+  const sortOrder = () => preferencesState.prefs.uiPrefs.quickPortfolio.sortOrder;
+  const selectedAssetType = () => preferencesState.prefs.uiPrefs.quickPortfolio.assetTypeFilter;
 
   const [editingCell, setEditingCell] = createSignal<EditingCell | null>(null);
   const [isCashEditing, setIsCashEditing] = createSignal(false);
@@ -63,25 +57,29 @@ export const useQuickPortfolioTable = (props: UseQuickPortfolioTableProps) => {
 
   const toggleHideFxRate = () => {
     const next = !hideFxRate();
-    setHideFxRate(next);
-    setPreviousHideFxRateState(null);
-    saveHideFxRate(next);
+    setTemporaryShowFx(false);
+    updateUserPreferences({
+      uiPrefs: { quickPortfolio: { hideFxRate: next } },
+    });
   };
 
   const handleSort = (key: SortKey) => {
     const nextOrder = getNextSortOrder(sortBy(), sortOrder(), key);
-    setSortBy(key);
-    setSortOrder(nextOrder);
-    saveSortPrefs(key, nextOrder);
+    updateUserPreferences({
+      uiPrefs: { quickPortfolio: { sortBy: key, sortOrder: nextOrder } },
+    });
   };
 
   const handleSelectAssetType = (category: string) => {
-    setSelectedAssetType(category);
-    saveAssetTypeFilter(category);
+    updateUserPreferences({
+      uiPrefs: { quickPortfolio: { assetTypeFilter: category } },
+    });
   };
 
   const resetFilters = () => {
-    setSelectedAssetType("ALL");
+    updateUserPreferences({
+      uiPrefs: { quickPortfolio: { assetTypeFilter: "ALL" } },
+    });
     setQuickPortfolioSearch("");
   };
 
@@ -183,18 +181,9 @@ export const useQuickPortfolioTable = (props: UseQuickPortfolioTableProps) => {
     else if (e.key === "Escape") setIsCashEditing(false);
   };
 
-  const restoreFxVisibility = () => {
-    const prev = previousHideFxRateState();
-    if (prev !== null) {
-      setHideFxRate(prev);
-      setPreviousHideFxRateState(null);
-    }
-  };
-
   const openNewRowDraft = () => {
     if (props.isSubmitting) return;
-    setPreviousHideFxRateState(hideFxRate());
-    setHideFxRate(false);
+    setTemporaryShowFx(true);
     setNewRowDraft({
       ticker: "",
       qty: "",
@@ -207,7 +196,7 @@ export const useQuickPortfolioTable = (props: UseQuickPortfolioTableProps) => {
   const cancelNewRowDraft = () => {
     if (props.isSubmitting) return;
     setNewRowDraft(null);
-    restoreFxVisibility();
+    setTemporaryShowFx(false);
   };
 
   const commitNewRowDraft = async (
@@ -219,7 +208,7 @@ export const useQuickPortfolioTable = (props: UseQuickPortfolioTableProps) => {
   ) => {
     await props.onCreateNewHolding(symbol, qty, price, currency, conversionRate);
     setNewRowDraft(null);
-    restoreFxVisibility();
+    setTemporaryShowFx(false);
   };
 
   const updateNewRowDraft = (patch: Partial<NewRowDraft>) => {

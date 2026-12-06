@@ -8,8 +8,13 @@ import {
   getPortfolioTransactions,
   upsertAsset,
 } from "../data/portfolioData";
+import {
+  importAndLoadPortfolioTargets,
+  loadSinglePortfolioTargets,
+} from "../data/portfolioTargetData";
 import { getUsdRate, setUsdExchangeRate } from "../utils/format";
 import { supabase } from "../lib/supabase";
+import { resolveUserId } from "../lib/userSession";
 import { preloadImages, saveCachedLogos } from "../utils/logoCache";
 import {
   collectActiveTickers,
@@ -76,10 +81,18 @@ const fetchMarketMetadata = async (
 };
 
 export const fetchAllPortfoliosComputed = async (): Promise<Portfolio[]> => {
-  const freshFxRate = await fetchUsdRate();
+  const [freshFxRate, userId, rawPortfolios] = await Promise.all([
+    fetchUsdRate(),
+    resolveUserId(),
+    getPortfolios(),
+  ]);
   setUsdExchangeRate(freshFxRate);
 
-  const rawPortfolios = await getPortfolios();
+  const targetsByPortfolio = await importAndLoadPortfolioTargets(
+    userId,
+    rawPortfolios.map((rp) => rp.id),
+  );
+
   const allTxs: Record<string, PortfolioTransactionDB[]> = {};
   const allHoldings: Record<string, PortfolioHoldingDB[]> = {};
   const tickersSet = new Set<string>();
@@ -106,6 +119,7 @@ export const fetchAllPortfoliosComputed = async (): Promise<Portfolio[]> => {
       priceMap,
       freshFxRate,
       dbAssetsMap,
+      targetsByPortfolio[rp.id] ?? {},
     ),
   );
 };
@@ -113,7 +127,7 @@ export const fetchAllPortfoliosComputed = async (): Promise<Portfolio[]> => {
 export const fetchSinglePortfolioComputed = async (
   portfolioId: string,
 ): Promise<Portfolio> => {
-  const freshFxRate = await fetchUsdRate();
+  const [freshFxRate, userId] = await Promise.all([fetchUsdRate(), resolveUserId()]);
   setUsdExchangeRate(freshFxRate);
 
   const { data: rp, error } = await supabase
@@ -124,15 +138,24 @@ export const fetchSinglePortfolioComputed = async (
 
   if (error) throw error;
 
-  const [txs, holdings] = await Promise.all([
+  const [txs, holdings, savedTargets] = await Promise.all([
     getPortfolioTransactions(portfolioId),
     getPortfolioHoldings(portfolioId),
+    loadSinglePortfolioTargets(userId, portfolioId),
   ]);
 
   const tickers = collectActiveTickers(holdings, txs);
   const { priceMap, dbAssetsMap } = await fetchMarketMetadata(tickers);
 
-  return computePortfolioState(rp, holdings, txs, priceMap, freshFxRate, dbAssetsMap);
+  return computePortfolioState(
+    rp,
+    holdings,
+    txs,
+    priceMap,
+    freshFxRate,
+    dbAssetsMap,
+    savedTargets,
+  );
 };
 
 export const persistNewTransaction = async (

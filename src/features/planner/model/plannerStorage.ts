@@ -47,7 +47,7 @@ const CashFlowPlanPatchSchema = z.object({
   reserve: z.number().optional(),
   requestedContribution: z.number().optional(),
   savingsBalance: z.number().optional(),
-  targetMonths: z.number().optional(),
+  savingsBalanceByPeriod: z.record(z.string(), z.number()).optional(),
   savingsRate: z.number().optional(),
 });
 
@@ -62,13 +62,20 @@ const PortfolioPlanPatchSchema = z.object({
   usdRate: z.number().optional(),
 });
 
+export const ScenarioEditsSchema = z.object({
+  cashFlow: CashFlowPlanPatchSchema.optional(),
+  portfolio: PortfolioPlanPatchSchema.optional(),
+});
+
 const ScenarioEditsPayloadSchema = z.object({
   version: z.literal(1),
-  edits: z.object({
-    cashFlow: CashFlowPlanPatchSchema.optional(),
-    portfolio: PortfolioPlanPatchSchema.optional(),
-  }),
+  edits: ScenarioEditsSchema,
 });
+
+export function parseScenarioEdits(raw: unknown): ScenarioEdits | null {
+  const result = ScenarioEditsSchema.safeParse(raw);
+  return result.success ? result.data : null;
+}
 
 export const getPlannerStorageKey = (userId: string) => `finly:planner:v1:${userId}`;
 const getLegacyStorageKey = (userId: string) => `finly:end-to-end-portfolio:v1:${userId}`;

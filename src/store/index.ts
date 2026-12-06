@@ -8,7 +8,8 @@ import {
   parseLegacyLocalSnapshot,
   parsePersistedAppState,
 } from "../lib/validation";
-import type { AppState, Budget } from "../types";
+import type { AppState, Budget, DatePeriod, UserPreferences } from "../types";
+import { updateUserPreferences } from "./preferencesStore";
 
 const DEFAULT_STATE: AppState = {
   transactions: [],
@@ -67,7 +68,7 @@ export function resetAppState() {
   setState(reconcile(DEFAULT_STATE));
 }
 
-// Persistence Layer
+// Persistence Layer (session UI state only; synced settings & preferences live in preferencesStore)
 export function setupPersistence() {
   onMount(() => {
     const key = getStoreKey();
@@ -76,18 +77,50 @@ export function setupPersistence() {
 
     const hydrated = parsePersistedAppState(saved, DEFAULT_STATE, DEFAULT_BUDGETS);
     if (hydrated) {
-      setState(reconcile(hydrated));
+      setState("ui", {
+        currentMonth: hydrated.ui.currentMonth,
+        selectedAccount: hydrated.ui.selectedAccount,
+        selectedAccountColor: hydrated.ui.selectedAccountColor,
+      });
     } else {
       console.error("Failed to load persisted app state: invalid payload");
     }
   });
 
   createEffect(() => {
-    const { transactions: _transactions, ...persistable } = state;
+    const persistable = {
+      ui: {
+        currentMonth: state.ui.currentMonth,
+        selectedAccount: state.ui.selectedAccount,
+        selectedAccountColor: state.ui.selectedAccountColor,
+      },
+    };
     const key = getStoreKey();
-    localStorage.setItem(key, JSON.stringify(persistable));
+    try {
+      localStorage.setItem(key, JSON.stringify(persistable));
+    } catch {
+      // Ignore storage write errors (e.g., private mode)
+    }
   });
 }
+
+export function applySyncedAppPreferences(
+  prefs: Pick<UserPreferences, "monthlyLimit" | "userName" | "datePeriod">,
+) {
+  setState("settings", "monthlyLimit", prefs.monthlyLimit);
+  setState("settings", "userName", prefs.userName);
+  setState("ui", "datePeriod", prefs.datePeriod);
+}
+
+export const setMonthlyLimit = (limit: number) => {
+  setState("settings", "monthlyLimit", limit);
+  updateUserPreferences({ monthlyLimit: limit });
+};
+
+export const setDatePeriod = (period: DatePeriod) => {
+  setState("ui", "datePeriod", period);
+  updateUserPreferences({ datePeriod: period });
+};
 
 export * from "./transactionStore";
 

@@ -8,7 +8,6 @@ import type {
 } from "../types";
 import { getCachedLogo, setCachedLogo } from "../utils/logoCache";
 import { getMarketStatus } from "../utils/marketTime";
-import { getTargetAllocationsMap } from "./portfolioPersistence";
 import {
   buildPositionMap,
   collectActiveTickers,
@@ -36,6 +35,7 @@ export const computePortfolioState = (
   priceMap: Record<string, StockPriceRecord>,
   fxRate: number,
   dbAssetsMap: Record<string, DbAssetMetadata> = {},
+  savedTargets: Record<string, number> = {},
 ): Portfolio => {
   const assets: PortfolioAsset[] = [];
 
@@ -47,7 +47,6 @@ export const computePortfolioState = (
 
   // Source of Truth 2: Positions (qty) from portfolio_holdings view (excluding FIAT and <= 0)
   const positionMap = buildPositionMap(holdings, txs);
-  const savedTargets = getTargetAllocationsMap(p.id);
   const { session } = getMarketStatus();
 
   positionMap.forEach((pos, ticker) => {

@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createDefaultUserData } from "../../../data/expenseData";
-import { setState } from "../../../store";
+import { setMonthlyLimit as persistMonthlyLimit } from "../../../store";
 import { applyMoneyInput, formatMoneyValue } from "../../../utils/format";
 import { getAuthErrorMessage } from "../utils/authError";
 
@@ -60,7 +60,7 @@ export const FirstTimeSetupModal = (props: FirstTimeSetupModalProps) => {
 
       await createDefaultUserData(props.userId, balance, categories);
 
-      setState("settings", "monthlyLimit", limit);
+      persistMonthlyLimit(limit);
       props.onComplete();
     } catch (err: unknown) {
       console.error("Setup error:", err);

@@ -1,13 +1,10 @@
 import { createSignal } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { createPortfolioDB, deletePortfolioDB } from "../data/portfolioData";
+import { upsertPortfolioTargetAllocation } from "../data/portfolioTargetData";
+import { resolveUserId } from "../lib/userSession";
 import type { Portfolio } from "../types";
-import {
-  getInitialActivePortfolioId,
-  saveActivePortfolioId,
-  saveAssetTargetAllocation,
-  saveCurrencyView,
-} from "./portfolioPersistence";
+import type { UserPreferences } from "../types/preferences";
 import {
   type AddTransactionParams,
   deleteAssetTransactionsInDb,
@@ -17,6 +14,7 @@ import {
   persistCashDelta,
   persistNewTransaction,
 } from "./portfolioSync";
+import { updateUserPreferences } from "./preferencesStore";
 
 interface PortfolioStore {
   portfolios: Portfolio[];
@@ -29,7 +27,7 @@ interface PortfolioStore {
 
 const DEFAULT_PORTFOLIO_STATE: PortfolioStore = {
   portfolios: [],
-  activePortfolioId: getInitialActivePortfolioId(),
+  activePortfolioId: null,
   currencyView: "IDR",
   isLoading: true,
   isRefreshing: false,
@@ -39,14 +37,24 @@ const DEFAULT_PORTFOLIO_STATE: PortfolioStore = {
 export const [portfolioState, setPortfolioState] =
   createStore<PortfolioStore>(DEFAULT_PORTFOLIO_STATE);
 
+const [portfolioTargetSyncError, setPortfolioTargetSyncError] = createSignal<string | null>(null);
+export { portfolioTargetSyncError };
+
+export const applySyncedPortfolioPreferences = (
+  prefs: Pick<UserPreferences, "currencyView" | "activePortfolioId">,
+) => {
+  setPortfolioState("currencyView", prefs.currencyView);
+  setPortfolioState("activePortfolioId", prefs.activePortfolioId);
+};
+
 export const setCurrencyView = (view: "IDR" | "USD") => {
   setPortfolioState("currencyView", view);
-  saveCurrencyView(view);
+  updateUserPreferences({ currencyView: view });
 };
 
 export const setActivePortfolioId = (id: string | null) => {
   setPortfolioState("activePortfolioId", id);
-  saveActivePortfolioId(id);
+  updateUserPreferences({ activePortfolioId: id });
 };
 
 export const loadPortfolios = async () => {
@@ -182,7 +190,12 @@ export const setAssetTargetAllocation = (
   assetId: string,
   targetAllocation: number,
 ) => {
-  saveAssetTargetAllocation(portfolioId, assetId, targetAllocation);
+  const previousTarget =
+    portfolioState.portfolios
+      .find((p) => p.id === portfolioId)
+      ?.assets.find((a) => a.id === assetId)?.targetAllocation ?? 0;
+
+  setPortfolioTargetSyncError(null);
   setPortfolioState(
     "portfolios",
     (p) => p.id === portfolioId,
@@ -191,13 +204,29 @@ export const setAssetTargetAllocation = (
     "targetAllocation",
     targetAllocation,
   );
-};
 
-export const setupPortfolioPersistence = () => {
-  // Legacy function. LocalStorage persistence removed in favor of direct Supabase DB storage.
+  void (async () => {
+    try {
+      const userId = await resolveUserId();
+      await upsertPortfolioTargetAllocation(userId, portfolioId, assetId, targetAllocation);
+    } catch (err) {
+      setPortfolioState(
+        "portfolios",
+        (p) => p.id === portfolioId,
+        "assets",
+        (a) => a.id === assetId,
+        "targetAllocation",
+        previousTarget,
+      );
+      setPortfolioTargetSyncError(
+        err instanceof Error ? err.message : "Failed to sync target allocation",
+      );
+    }
+  })();
 };
 
 export const resetPortfolioState = () => {
+  setPortfolioTargetSyncError(null);
   setPortfolioState(
     reconcile({
       portfolios: [],

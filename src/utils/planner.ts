@@ -23,6 +23,7 @@ export interface LedgerBillMeta {
 export interface CashFlowPlanEdits extends Partial<CashFlowPlan> {
   ledgerBillMeta?: Record<string, LedgerBillMeta>;
   customBills?: RecurringBill[];
+  savingsBalanceByPeriod?: Record<string, number>;
 }
 
 export interface Basket {
@@ -44,7 +45,6 @@ export interface CashFlowPlan {
   reserve: number;
   requestedContribution: number;
   savingsBalance: number;
-  targetMonths: number;
   savingsRate: number;
 }
 
@@ -69,14 +69,42 @@ export type ScenarioEdits = {
   portfolio?: Partial<PortfolioPlan>;
 };
 
+export const FIXED_SAVINGS_TARGET = 35_000_000;
+
+export function parseNextPaymentDay(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 1 && value <= 31 ? value : null;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^\d{1,2}$/.test(trimmed)) {
+    const day = Number(trimmed);
+    return day >= 1 && day <= 31 ? day : null;
+  }
+  const isoMatch = /^\d{4}-\d{2}-(\d{2})$/.exec(trimmed);
+  if (isoMatch) {
+    const day = Number(isoMatch[1]);
+    return day >= 1 && day <= 31 ? day : null;
+  }
+  return null;
+}
+
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const toBasisPoints = (weight: number) => Math.round(weight * 100);
 
 export function applyScenarioEdits(
   defaults: Scenario,
   edits: ScenarioEdits,
-  options?: { isLedgerCashFlow?: boolean },
+  options?: { isLedgerCashFlow?: boolean; periodKey?: string },
 ): Scenario {
+  const periodBalance =
+    options?.periodKey !== undefined
+      ? edits.cashFlow?.savingsBalanceByPeriod?.[options.periodKey]
+      : undefined;
+  const savingsBalance =
+    periodBalance ?? edits.cashFlow?.savingsBalance ?? defaults.cashFlow.savingsBalance;
+
   if (options?.isLedgerCashFlow) {
     const ledgerEdits = edits.cashFlow;
     const ledgerBillMeta = ledgerEdits?.ledgerBillMeta;
@@ -103,8 +131,7 @@ export function applyScenarioEdits(
         reserve: ledgerEdits?.reserve ?? defaults.cashFlow.reserve,
         requestedContribution:
           ledgerEdits?.requestedContribution ?? defaults.cashFlow.requestedContribution,
-        savingsBalance: ledgerEdits?.savingsBalance ?? defaults.cashFlow.savingsBalance,
-        targetMonths: ledgerEdits?.targetMonths ?? defaults.cashFlow.targetMonths,
+        savingsBalance,
         savingsRate: ledgerEdits?.savingsRate ?? defaults.cashFlow.savingsRate,
       },
       portfolio: { ...defaults.portfolio, ...edits.portfolio },
@@ -116,6 +143,7 @@ export function applyScenarioEdits(
     cashFlow: {
       ...defaults.cashFlow,
       ...edits.cashFlow,
+      savingsBalance,
       bills: savedBills?.map(bill => ({
         lastPaid: defaults.cashFlow.bills.find(item => item.id === bill.id)?.lastPaid,
         ...bill,
@@ -145,7 +173,7 @@ export function calculateScenario({ cashFlow, portfolio }: Scenario) {
   const available = Math.max(0, surplus);
   const contribution = Math.min(available, cashFlow.requestedContribution);
   const emergencyContribution = available - contribution;
-  const target = Math.round(envelope * cashFlow.targetMonths);
+  const target = FIXED_SAVINGS_TARGET;
   const savingsReturn = Math.round(target * cashFlow.savingsRate / 100);
   const balanceReturn = Math.round(cashFlow.savingsBalance * cashFlow.savingsRate / 100);
   const portfolioReturn = Math.round(portfolio.capital * portfolio.returnRate / 100);

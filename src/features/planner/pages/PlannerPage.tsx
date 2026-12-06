@@ -1,5 +1,5 @@
 import { A } from "@solidjs/router";
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import { useAuth } from "../../../context/authContext";
 import {
   benchmarkRows,
@@ -15,10 +15,12 @@ import {
   applyScenarioEdits,
   calculateScenario,
   type CashFlowPlanEdits,
+  type MoneyLine,
   type RecurringBill,
   type Scenario,
   type ScenarioEdits,
 } from "../../../utils/planner";
+import AnnualReturnCard from "../components/AnnualReturnCard";
 import {
   actionClass,
   BarRows,
@@ -45,6 +47,7 @@ import PlannerEditor, {
 } from "../components/PlannerEditor";
 import RecurringBillsSection from "../components/RecurringBillsSection";
 import { ledgerScenarioReaders } from "../data/plannerLedgerReaders";
+import { defaultPlannerScenarioSync, type PlannerScenarioSync } from "../data/plannerScenarioData";
 import { persistPlannerEdits, readPlannerEdits } from "../model/plannerStorage";
 
 function PlannerScenario(props: {
@@ -52,18 +55,109 @@ function PlannerScenario(props: {
   defaults: Scenario;
   period: { start: string; end: string };
   isLedgerCashFlow: boolean;
+  incomeBreakdown?: readonly MoneyLine[];
   periodTransactionCount?: number;
   refreshWarning?: string;
   onRetry?: () => void;
   expenseBreakdown?: string;
+  scenarioSync?: PlannerScenarioSync;
 }) {
   const initialStorage = readPlannerEdits(props.userId);
   const [storageError, setStorageError] = createSignal(initialStorage.storageError);
+  const [syncError, setSyncError] = createSignal<string | null>(null);
   const [edits, setEdits] = createSignal<ScenarioEdits>(initialStorage.edits);
   const [selectedBasket, selectBasket] = createSignal<string>();
   const [benchmarkIndex, setBenchmarkIndex] = createSignal(9);
   const [editor, setEditor] = createSignal<PlannerEditorKind>();
   let editorTrigger: HTMLButtonElement | undefined;
+  let mounted = true;
+  let mutationSeq = 0;
+  let lastSyncedAt = 0;
+  let saveInFlight = false;
+  let pendingSave: ScenarioEdits | null = null;
+  const sync = () => props.scenarioSync ?? defaultPlannerScenarioSync;
+
+  async function flushSaveToAccount() {
+    if (saveInFlight || pendingSave === null) return;
+    saveInFlight = true;
+    const targetUserId = props.userId;
+
+    try {
+      while (pendingSave !== null) {
+        const payload = pendingSave;
+        pendingSave = null;
+        try {
+          await sync().save(targetUserId, payload);
+          if (!mounted || props.userId !== targetUserId) return;
+          setSyncError(null);
+          lastSyncedAt = Date.now();
+        } catch {
+          if (!mounted || props.userId !== targetUserId) return;
+          if (pendingSave === null) {
+            pendingSave = payload;
+          }
+          setSyncError("Couldn’t sync your scenario to your account. Changes are saved on this device.");
+          break;
+        }
+      }
+    } finally {
+      saveInFlight = false;
+    }
+  }
+
+  async function loadFromAccount(force = false) {
+    const targetUserId = props.userId;
+    if (!force && Date.now() - lastSyncedAt < 30_000) return;
+    if (saveInFlight || pendingSave !== null || untrack(editor)) return;
+
+    const seqAtStart = mutationSeq;
+    try {
+      const remoteEdits = await sync().load(targetUserId, untrack(edits));
+      if (!mounted || props.userId !== targetUserId) return;
+      if (mutationSeq !== seqAtStart || saveInFlight || pendingSave !== null) return;
+
+      setEdits(remoteEdits);
+      persistPlannerEdits(targetUserId, remoteEdits);
+      setSyncError(null);
+      lastSyncedAt = Date.now();
+    } catch {
+      if (!mounted || props.userId !== targetUserId) return;
+      setSyncError("Couldn’t sync your scenario from your account. Showing local data.");
+    }
+  }
+
+  function retrySync() {
+    if (pendingSave !== null) {
+      void flushSaveToAccount();
+    } else {
+      void loadFromAccount(true);
+    }
+  }
+
+  onMount(() => {
+    void loadFromAccount(true);
+
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const handleFocus = () => {
+      void loadFromAccount(false);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void loadFromAccount(false);
+      }
+    };
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    onCleanup(() => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    });
+  });
+
+  onCleanup(() => {
+    mounted = false;
+  });
 
   function finishEditing() {
     setEditor(undefined);
@@ -98,8 +192,12 @@ function PlannerScenario(props: {
     </p>
   );
 
+  const periodKey = () => `${props.period.start}/${props.period.end}`;
   const scenario = createMemo(() =>
-    applyScenarioEdits(props.defaults, edits(), { isLedgerCashFlow: props.isLedgerCashFlow }),
+    applyScenarioEdits(props.defaults, edits(), {
+      isLedgerCashFlow: props.isLedgerCashFlow,
+      periodKey: periodKey(),
+    }),
   );
   const cash = () => scenario().cashFlow;
   const portfolio = () => scenario().portfolio;
@@ -138,9 +236,17 @@ function PlannerScenario(props: {
     if (persistPlannerEdits(props.userId, next)) {
       setEdits(next);
       setStorageError(false);
+      mutationSeq++;
+      pendingSave = next;
+      void flushSaveToAccount();
       return true;
     }
-    if (!requireStorage) setEdits(next);
+    if (!requireStorage) {
+      setEdits(next);
+      mutationSeq++;
+      pendingSave = next;
+      void flushSaveToAccount();
+    }
     setStorageError(true);
     return false;
   }
@@ -156,6 +262,14 @@ function PlannerScenario(props: {
               ledgerBillMeta: {
                 ...next.cashFlow?.ledgerBillMeta,
                 ...patch.cashFlow.ledgerBillMeta,
+              },
+            }
+          : {}),
+        ...(patch.cashFlow.savingsBalanceByPeriod
+          ? {
+              savingsBalanceByPeriod: {
+                ...next.cashFlow?.savingsBalanceByPeriod,
+                ...patch.cashFlow.savingsBalanceByPeriod,
               },
             }
           : {}),
@@ -181,7 +295,6 @@ function PlannerScenario(props: {
     });
   };
 
-  const periodKey = () => `${props.period.start}/${props.period.end}`;
   const isReferencePeriod = () =>
     !props.isLedgerCashFlow &&
     props.period.start === referencePeriod.start &&
@@ -206,13 +319,14 @@ function PlannerScenario(props: {
   };
   const toggleBillCardEligible = (bill: RecurringBill, cardEligible: boolean) => {
     if (props.isLedgerCashFlow && bill.source === "ledger") {
+      const existingMeta = edits().cashFlow?.ledgerBillMeta?.[bill.id];
       return saveEditor({
         cashFlow: {
           ledgerBillMeta: {
             [bill.id]: {
+              ...existingMeta,
               cardEligible,
               nextPayment: bill.nextPayment ?? null,
-              note: bill.note,
             },
           },
         },
@@ -241,13 +355,14 @@ function PlannerScenario(props: {
   ) => {
     const savedPeriodKey = `${period.start}/${period.end}`;
     if (props.isLedgerCashFlow && bill.source === "ledger") {
+      const existingMeta = edits().cashFlow?.ledgerBillMeta?.[bill.id];
       return saveEditor({
         cashFlow: {
           ledgerBillMeta: {
             [bill.id]: {
+              ...existingMeta,
               cardEligible: bill.cardEligible,
               nextPayment: bill.nextPayment ?? null,
-              note: bill.note,
             },
           },
         },
@@ -303,6 +418,23 @@ function PlannerScenario(props: {
       </header>
 
       <Show when={storageError() && !editor()}>{storageWarning()}</Show>
+      <Show when={!editor() && syncError()}>
+        {(message) => (
+          <div
+            role="alert"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[#fff1f2] px-4 py-3 text-sm text-[#991b1b]"
+          >
+            <span>{message()}</span>
+            <button
+              type="button"
+              class={`cursor-pointer rounded-md border border-[#991b1b]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#991b1b] hover:bg-[#fee2e2] ${focusClass}`}
+              onClick={retrySync}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </Show>
       <Show when={props.refreshWarning && !editor()}>
         {(message) => (
           <div
@@ -340,8 +472,8 @@ function PlannerScenario(props: {
                   {formatBillDate(props.period.start)} – {formatBillDate(props.period.end)}
                 </p>
               </div>
-              <A href="/" class={textLinkClass}>
-                Transactions
+              <A href="/#recent-transactions" class={textLinkClass}>
+                See Transactions
               </A>
             </header>
             <Show when={props.isLedgerCashFlow && props.periodTransactionCount === 0}>
@@ -351,6 +483,7 @@ function PlannerScenario(props: {
             </Show>
             <CashFlowAlluvial
               income={result().income}
+              incomeBreakdown={props.incomeBreakdown}
               expense={result().expenses}
               reserve={cash().reserve}
               surplus={result().surplus}
@@ -359,7 +492,7 @@ function PlannerScenario(props: {
 
           <section
             aria-labelledby="scenario-split"
-            class="grid min-w-0 content-start gap-5 rounded-2xl bg-sage px-4 py-5 sm:p-6 relative group/editor"
+            class="grid min-w-0 content-start gap-5 rounded-2xl bg-sand px-4 py-5 sm:p-6 relative group/editor"
           >
             {editButton("allocation")}
             <header class="pr-12">
@@ -405,13 +538,13 @@ function PlannerScenario(props: {
             </Show>
             <div class="grid gap-2 border-t border-forest/15 pt-4">
               <div class="flex flex-wrap justify-between gap-1 text-xs text-earth">
-                <span>Savings target · {cash().targetMonths} months</span>
+                <span>Savings target</span>
                 <strong class="text-forest">{percent(fundProgress())}</strong>
               </div>
               <progress
                 class="h-2 w-full overflow-hidden rounded-full accent-forest"
                 max={result().target || 1}
-                value={Math.min(cash().savingsBalance, result().target)}
+                value={Math.max(0, Math.min(cash().savingsBalance, result().target))}
                 aria-label="Savings progress"
               />
               <p class="text-xs text-earth">
@@ -447,8 +580,8 @@ function PlannerScenario(props: {
                 {currency(portfolio().capital)} starting capital · Pluang
               </p>
             </div>
-            <A href="/portfolio" class={textLinkClass}>
-              Portfolio
+            <A href="/portfolio#portfolio-list" class={textLinkClass}>
+              See portfolio
             </A>
           </header>
           <div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -618,51 +751,16 @@ function PlannerScenario(props: {
         </section>
 
         <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:gap-5">
-          <section
-            aria-labelledby="scenario-returns"
-            class={`${sectionClass} relative group/editor`}
-          >
-            {editButton("returns")}
-            <header class="pr-12">
-              <h3 id="scenario-returns" class={subsectionHeadingClass}>
-                Illustrative annual return
-              </h3>
-              <p class={`${numberClass} mt-2 wrap-anywhere text-4xl text-forest`}>
-                {currency(result().annualReturn)}{" "}
-                <span class="font-outfit text-sm font-normal text-earth">/ year</span>
-              </p>
-              <p class="mt-2 text-sm text-earth">
-                <Show
-                  when={totalReturnCapital() > 0}
-                  fallback="Set portfolio capital or a savings target to see the annual return percentage."
-                >
-                  <strong class="font-semibold tabular-nums text-forest">
-                    {percent((result().annualReturn / totalReturnCapital()) * 100)}
-                  </strong>
-                  {" of "}
-                  {currency(totalReturnCapital())}
-                </Show>
-              </p>
-            </header>
-            <BarRows
-              rows={[
-                {
-                  label: `Savings target · ${percent(cash().savingsRate)}`,
-                  value: result().savingsReturn,
-                  display: currency(result().savingsReturn),
-                  color: palette[1],
-                },
-                {
-                  label: `Portfolio · ${percent(portfolio().returnRate)}`,
-                  value: result().portfolioReturn,
-                  display: currency(result().portfolioReturn),
-                },
-              ]}
-            />
-            <p class="text-sm text-earth">
-              At current savings balance · {currency(result().balanceReturn)}/year
-            </p>
-          </section>
+          <AnnualReturnCard
+            editButton={editButton("returns")}
+            annualReturn={result().annualReturn}
+            totalReturnCapital={totalReturnCapital()}
+            savingsRate={cash().savingsRate}
+            savingsReturn={result().savingsReturn}
+            portfolioReturnRate={portfolio().returnRate}
+            portfolioReturn={result().portfolioReturn}
+            balanceReturn={result().balanceReturn}
+          />
           <section aria-labelledby="scenario-benchmark" class={sectionClass}>
             <h3 id="scenario-benchmark" class={subsectionHeadingClass}>
               Historical benchmark
@@ -783,6 +881,7 @@ function PlannerScenario(props: {
           <PlannerEditor
             kind={kind}
             scenario={scenario()}
+            period={props.period}
             isLedgerCashFlow={props.isLedgerCashFlow}
             expenseBreakdown={
               props.isLedgerCashFlow || edits().cashFlow?.expenses
@@ -798,7 +897,11 @@ function PlannerScenario(props: {
   );
 }
 
-export function PlannerView(props: { userId: string; readers: ScenarioReaders }) {
+export function PlannerView(props: {
+  userId: string;
+  readers: ScenarioReaders;
+  scenarioSync?: PlannerScenarioSync;
+}) {
   const activePeriod = createMemo(() => {
     const { start, end } = getDateRange(state.ui.currentMonth, state.ui.datePeriod);
     return { start: getLocalYmd(start), end: getLocalYmd(end) };
@@ -868,10 +971,12 @@ export function PlannerView(props: { userId: string; readers: ScenarioReaders })
           }}
           period={activePeriod()}
           isLedgerCashFlow={data().cashSource.source === "ledger"}
+          incomeBreakdown={data().cashSource.data.incomeBreakdown}
           periodTransactionCount={data().cashSource.data.periodTransactionCount}
           refreshWarning={data().cashSource.data.warning}
           onRetry={data().cashSource.data.retry}
           expenseBreakdown={data().cashSource.data.referenceExpenseBreakdown}
+          scenarioSync={props.scenarioSync}
         />
       )}
     </Show>

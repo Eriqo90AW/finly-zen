@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../types";
 import { getDateRange, getLocalYmd } from "./date";
-import { applyScenarioEdits, type Scenario, type ScenarioEdits } from "./planner";
+import {
+  applyScenarioEdits,
+  calculateScenario,
+  FIXED_SAVINGS_TARGET,
+  parseNextPaymentDay,
+  type Scenario,
+  type ScenarioEdits,
+} from "./planner";
 import { buildLedgerCashFlow, normalizeBillKey, periodBoundsFromYmd } from "./plannerLedger";
 
 function makeTx(overrides: Partial<Transaction> = {}): Transaction {
@@ -21,8 +28,7 @@ function makeTx(overrides: Partial<Transaction> = {}): Transaction {
 const defaultScalarSettings = {
   reserve: 0,
   requestedContribution: 2800000,
-  savingsBalance: 5000000,
-  targetMonths: 3,
+  savingsBalance: 0,
   savingsRate: 3.25,
 };
 
@@ -72,6 +78,34 @@ describe("plannerLedger", () => {
     ]);
     expect(result.inputs.bills.map((bill) => bill.label)).toEqual(["Kos KS 830"]);
     expect(result.inputs.reserve).toBe(0);
+  });
+
+  it("breaks down this period's income and counts all Transfer-category receipts as refunds", () => {
+    const income = { type: "income" as const, category: "Income" };
+    const result = buildLedgerCashFlow(
+      [
+        makeTx({ ...income, name: "Gaji Desember", amount: 1000 }),
+        makeTx({ ...income, category: "Salary", name: "Payday", amount: 2000 }),
+        makeTx({ ...income, name: " BULANAN  Om Rudi December", amount: 500 }),
+        makeTx({ ...income, category: "Transfer", name: "Reimbursement", amount: 200 }),
+        makeTx({ ...income, category: " transfer ", name: "Gaji reimbursement", amount: 300 }),
+        makeTx({ ...income, category: "Bonus", amount: 75 }),
+        makeTx({ ...income, category: "Transfer", date: "2026-12-21T00:00:00" }),
+        makeTx({ category: "Transfer", amount: 175 }),
+        makeTx({ ...income, category: "Debt", isRecurring: true, amount: 400 }),
+      ],
+      { start: "2026-11-21", end: "2026-12-20" },
+      defaultScalarSettings,
+    );
+
+    expect(result.incomeBreakdown.map(({ label, amount }) => [label, amount])).toEqual([
+      ["Gaji", 3000],
+      ["Bulanan Om Rudi", 500],
+      ["Transfer Refunds", 500],
+      ["Other income", 75],
+    ]);
+    expect(result.inputs.income.reduce((sum, line) => sum + line.amount, 0)).toBe(4075);
+    expect(result.inputs.expenses).toMatchObject([{ label: "Transfer", amount: 175 }]);
   });
 
   it("derives recurring bill paid status, summed in-period payments, and historical lastPaid across periods", () => {
@@ -214,5 +248,75 @@ describe("plannerLedger", () => {
       source: "custom",
     });
     expect(merged.portfolio.capital).toBe(20000000);
+  });
+
+  it("parses day-of-month and legacy ISO nextPayment values", () => {
+    expect(parseNextPaymentDay("29")).toBe(29);
+    expect(parseNextPaymentDay("05")).toBe(5);
+    expect(parseNextPaymentDay(15)).toBe(15);
+    expect(parseNextPaymentDay("2026-12-29")).toBe(29);
+    expect(parseNextPaymentDay("0")).toBeNull();
+    expect(parseNextPaymentDay("32")).toBeNull();
+    expect(parseNextPaymentDay("abc")).toBeNull();
+    expect(parseNextPaymentDay("")).toBeNull();
+    expect(parseNextPaymentDay(null)).toBeNull();
+  });
+
+  it("resolves savingsBalance by periodKey and fixes savings target at Rp35.000.000", () => {
+    const defaults: Scenario = {
+      cashFlow: {
+        income: [{ id: "inc", label: "Salary", amount: 12000000 }],
+        expenses: [{ id: "exp", label: "Food", amount: 4000000 }],
+        bills: [],
+        ...defaultScalarSettings,
+      },
+      portfolio: {
+        capital: 15000000,
+        returnRate: 20,
+        firstUsd: 745,
+        secondUsd: 93,
+        adjustmentUsd: 140,
+        usdRate: 18000,
+        baskets: [{ id: "cash", name: "Cash" }],
+        assets: [{ id: "cash", basketId: "cash", symbol: "Cash", weight: 100 }],
+      },
+    };
+
+    const edits: ScenarioEdits = {
+      cashFlow: {
+        savingsBalance: 5000000,
+        savingsBalanceByPeriod: {
+          "2026-11-21/2026-12-20": 12000000,
+          "2026-12-01/2026-12-31": 0,
+        },
+      },
+    };
+
+    const periodOne = applyScenarioEdits(defaults, edits, {
+      isLedgerCashFlow: true,
+      periodKey: "2026-11-21/2026-12-20",
+    });
+    expect(periodOne.cashFlow.savingsBalance).toBe(12000000);
+    expect(calculateScenario(periodOne).target).toBe(FIXED_SAVINGS_TARGET);
+
+    const periodZero = applyScenarioEdits(defaults, edits, {
+      isLedgerCashFlow: true,
+      periodKey: "2026-12-01/2026-12-31",
+    });
+    expect(periodZero.cashFlow.savingsBalance).toBe(0);
+
+    const periodUnedited = applyScenarioEdits(defaults, edits, {
+      isLedgerCashFlow: true,
+      periodKey: "2027-01-01/2027-01-31",
+    });
+    expect(periodUnedited.cashFlow.savingsBalance).toBe(5000000);
+
+    const defaultOnly = applyScenarioEdits(
+      defaults,
+      {},
+      { isLedgerCashFlow: true, periodKey: "2026-11-21/2026-12-20" },
+    );
+    expect(defaultOnly.cashFlow.savingsBalance).toBe(0);
+    expect(calculateScenario(defaultOnly).target).toBe(35_000_000);
   });
 });

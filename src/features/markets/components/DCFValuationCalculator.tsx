@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { preferencesState, updateUserPreferences } from "../../../store/preferencesStore";
 import type { DCFValuationCalculatorProps } from "../../../types";
 import { formatUSDCompact } from "../../../utils/format";
 import { DCFResultsPanel } from "./dcf/DCFResultsPanel";
@@ -34,7 +35,12 @@ export const DCFValuationCalculator = (props: DCFValuationCalculatorProps) => {
     getMarketCapPresetKey(
       props.data.valuation?.market_cap || props.data.fundamentals?.summaryDetail?.marketCap || 0,
     );
-  const storedPresetKey = () => getStoredPresetKey(props.data.ticker, recPresetKey());
+  const storedPresetKey = () =>
+    getStoredPresetKey(
+      props.data.ticker,
+      recPresetKey(),
+      preferencesState.prefs.uiPrefs.markets.dcfPresets,
+    );
 
   const [fcfBase, setFcfBase] = createSignal(actualFcf());
   const [wacc, setWacc] = createSignal(DCF_PRESETS[storedPresetKey()].wacc);
@@ -60,7 +66,7 @@ export const DCFValuationCalculator = (props: DCFValuationCalculatorProps) => {
     setDenomination(defaultDenom);
     setInputText(formatBaseToText(base, defaultDenom));
 
-    const preset = DCF_PRESETS[getStoredPresetKey(props.data.ticker, recPresetKey())];
+    const preset = DCF_PRESETS[storedPresetKey()];
     setWacc(preset.wacc);
     setHighGrowth(preset.highGrowth);
     setTransitionGrowth(preset.transitionGrowth);
@@ -95,7 +101,13 @@ export const DCFValuationCalculator = (props: DCFValuationCalculatorProps) => {
     setTransitionGrowth(preset.transitionGrowth);
     setTerminalGrowth(preset.terminalGrowth);
     if (props.data.ticker) {
-      localStorage.setItem(`dcf_preset_${props.data.ticker.toLowerCase()}`, key);
+      updateUserPreferences({
+        uiPrefs: {
+          markets: {
+            dcfPresets: { [props.data.ticker.toLowerCase()]: key },
+          },
+        },
+      });
     }
   };
 

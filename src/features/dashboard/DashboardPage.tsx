@@ -117,7 +117,7 @@ export const DashboardPage = () => {
         </div>
 
         {/* Recent Transactions Table */}
-        <div class="col-span-1 sm:col-span-2 lg:col-span-12">
+        <div id="recent-transactions" class="col-span-1 scroll-mt-4 sm:col-span-2 lg:col-span-12">
           <RecentTransactions
             transactions={accountFilteredTransactions()}
             allTransactions={transactions() || []}

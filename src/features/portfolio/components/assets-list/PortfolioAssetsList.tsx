@@ -1,6 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { portfolioState } from "../../../../store/portfolioStore";
+import { preferencesState, updateUserPreferences } from "../../../../store/preferencesStore";
 import type { PortfolioAsset } from "../../../../types";
 import { SetTargetAllocationModal } from "../modals/SetTargetModal";
 import { AssetsListFilterMenu } from "./AssetsListFilterMenu";
@@ -9,10 +10,7 @@ import { AssetsListRow } from "./AssetsListRow";
 import {
   type AssetSortKey,
   filterPortfolioAssets,
-  getSavedSortBy,
-  getSavedSortOrder,
   type SortOrder,
-  saveAssetSort,
   sortPortfolioAssets,
 } from "./assetsListHelpers";
 
@@ -36,10 +34,8 @@ export const PortfolioAssetsList = (props: PortfolioAssetsListProps) => {
   );
   const [filterDropdownOpen, setFilterDropdownOpen] = createSignal(false);
 
-  const [sortBy, setSortBy] = createSignal<AssetSortKey>(getSavedSortBy());
-  const [sortOrder, setSortOrder] = createSignal<SortOrder>(
-    getSavedSortOrder(),
-  );
+  const sortBy = () => preferencesState.prefs.uiPrefs.portfolioAssetsSort.by;
+  const sortOrder = () => preferencesState.prefs.uiPrefs.portfolioAssetsSort.order;
 
   const toggleFilter = (filter: string) => {
     const next = new Set(activeFilters());
@@ -61,9 +57,14 @@ export const PortfolioAssetsList = (props: PortfolioAssetsListProps) => {
           ? "asc"
           : "desc";
 
-    setSortBy(key);
-    setSortOrder(nextOrder);
-    saveAssetSort(key, nextOrder);
+    updateUserPreferences({
+      uiPrefs: {
+        portfolioAssetsSort: {
+          by: key,
+          order: nextOrder,
+        },
+      },
+    });
   };
 
   const sortedAssets = createMemo(() =>

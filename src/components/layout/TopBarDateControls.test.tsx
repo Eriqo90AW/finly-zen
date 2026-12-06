@@ -2,10 +2,12 @@ import { render, screen } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setState, state } from "../../store";
+import { preferencesState, resetPreferencesState } from "../../store/preferencesStore";
 import { TopBarDateControlsDesktop, TopBarDateControlsMobile } from "./TopBarDateControls";
 
 describe("TopBarDateControls", () => {
   beforeEach(() => {
+    resetPreferencesState();
     setState("ui", "currentMonth", new Date(2026, 10, 1).toISOString());
     setState("ui", "datePeriod", "1-30");
   });
@@ -41,6 +43,7 @@ describe("TopBarDateControls", () => {
     await user.click(option2120);
 
     expect(state.ui.datePeriod).toBe("21-20");
+    expect(preferencesState.prefs.datePeriod).toBe("21-20");
     expect(trigger).toHaveTextContent("21 - 20");
   });
 
@@ -69,6 +72,7 @@ describe("TopBarDateControls", () => {
     await user.click(option2525);
 
     expect(state.ui.datePeriod).toBe("25-25");
+    expect(preferencesState.prefs.datePeriod).toBe("25-25");
     expect(trigger).toHaveTextContent("25 - 25");
   });
 });

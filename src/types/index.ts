@@ -7,4 +7,5 @@ export * from "./db_class";
 export * from "./props";
 export * from "./portfolio";
 export * from "./priceAlert";
+export * from "./preferences";
 

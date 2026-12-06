@@ -59,7 +59,7 @@ export const PortfolioOverview = () => {
         </div>
       </div>
 
-      <div class="premium-card overflow-hidden">
+      <div id="portfolio-list" class="premium-card scroll-mt-4 overflow-hidden">
         <div class="px-4 sm:px-8 py-4 sm:py-6 border-b border-forest/5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white/50 backdrop-blur-sm">
           <h4 class="font-outfit font-bold text-forest text-base sm:text-lg">
             Portfolio List

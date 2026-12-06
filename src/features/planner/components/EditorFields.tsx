@@ -24,21 +24,19 @@ export function Field(props: ParentProps<{ id: string; label: string; hint?: str
 
 export function NumberField(props: {
   draft: FieldDraft; id: string; label: string; value: number; change: (value: number) => void;
-  unit: "Rp" | "%" | "months"; hint?: string; min?: number; max?: number; step?: number;
+  unit: "Rp" | "%"; hint?: string; min?: number; max?: number; step?: number;
 }) {
   const error = () => props.draft.error(props.id);
   const limits = (value: string) => props.unit === "Rp"
     ? formatRupiah(Number(value))
-    : props.unit === "%"
-      ? `${value}%`
-      : `${value} ${props.unit}`;
+    : `${value}%`;
   function update(target: HTMLInputElement) {
     const raw = target.value;
     const min = props.min ?? 0;
     const max = props.max ?? 1e12;
     const step = props.step ?? 1;
     const input = raw.trim().replace(
-      props.unit === "Rp" ? /^Rp\s*/i : props.unit === "%" ? /\s*%$/ : /\s*months?$/i,
+      props.unit === "Rp" ? /^Rp\s*/i : /\s*%$/,
       "",
     );
     const isRupiah = props.unit === "Rp";
@@ -54,9 +52,7 @@ export function NumberField(props: {
     else if (!validNumber || (props.unit === "Rp" && !Number.isInteger(value))) {
       message = props.unit === "Rp"
         ? "Enter a whole rupiah amount, for example 150.000."
-        : props.unit === "months"
-          ? "Enter a number, for example 3,5."
-          : "Enter a number, for example 3,25.";
+        : "Enter a number, for example 3,25.";
     } else if (value < min || value > max) message = `Enter a value from ${limits(String(min))} to ${limits(String(max))}.`;
     else if (Math.abs(steps - Math.round(steps)) > 1e-7) message = `Use increments of ${step}.`;
 
@@ -94,7 +90,7 @@ export function NumberField(props: {
   return (
     <Field id={props.id} label={props.label} hint={props.hint} error={error()}>
       <div class="relative">
-        <input id={props.id} class={editorInput + (props.unit === "Rp" ? " pl-10" : props.unit === "%" ? " pr-9" : " pr-20")}
+        <input id={props.id} class={editorInput + (props.unit === "Rp" ? " pl-10" : " pr-9")}
           inputmode={props.unit === "Rp" ? "numeric" : "decimal"} value={props.draft.read(props.id, initialDisplay())}
           aria-invalid={!!error()} aria-describedby={[props.hint && props.id + "-hint", error() && props.id + "-error"].filter(Boolean).join(" ") || undefined}
           onInput={event => update(event.currentTarget)} />

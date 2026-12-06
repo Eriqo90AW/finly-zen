@@ -32,6 +32,47 @@ vi.mock("../context/authContext", () => ({
   }),
 }));
 
+const plannerDb = vi.hoisted(() => ({
+  scenarios: new Map<string, unknown>(),
+  failLoad: false,
+  failSave: false,
+}));
+vi.mock("../lib/supabase", () => ({
+  supabase: {
+    rpc: vi.fn(async (fn: string, args: { p_edits?: unknown }) => {
+      if (fn === "initialize_planner_scenario") {
+        if (plannerDb.failLoad) return { data: null, error: new Error("Sync offline") };
+        const uid = auth.user()?.id;
+        if (uid && !plannerDb.scenarios.has(uid)) {
+          plannerDb.scenarios.set(uid, args?.p_edits ?? {});
+        }
+        return { data: null, error: null };
+      }
+      return { data: null, error: null };
+    }),
+    from: vi.fn((table: string) => {
+      if (table === "planner_scenarios") {
+        return {
+          select: () => ({
+            eq: (_col: string, uid: string) => ({
+              single: async () => {
+                if (plannerDb.failLoad) return { data: null, error: new Error("Sync offline") };
+                return { data: { edits: plannerDb.scenarios.get(uid) ?? {} }, error: null };
+              },
+            }),
+          }),
+          upsert: async (row: { user_id: string; edits: unknown }) => {
+            if (plannerDb.failSave) return { error: new Error("Save failed") };
+            plannerDb.scenarios.set(row.user_id, row.edits);
+            return { error: null };
+          },
+        };
+      }
+      return { select: vi.fn() };
+    }),
+  },
+}));
+
 const sampleLedgerTransactions: Transaction[] = [
   {
     id: "tx-sal",
@@ -172,6 +213,9 @@ afterAll(() => {
 beforeEach(() => {
   resetTransactionStore();
   vi.restoreAllMocks();
+  plannerDb.scenarios.clear();
+  plannerDb.failLoad = false;
+  plannerDb.failSave = false;
   setState("ui", {
     currentMonth: new Date(2026, 11, 1).toISOString(),
     datePeriod: "21-20",
@@ -182,6 +226,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  plannerDb.scenarios.clear();
+  plannerDb.failLoad = false;
+  plannerDb.failSave = false;
   resetTransactionStore();
   vi.restoreAllMocks();
   setState("ui", { currentMonth: initialMonth, datePeriod: initialPeriod });
@@ -247,8 +294,8 @@ it("reconciles the reference flow, baskets, return and rounded asset allocations
     surplus: 4822000,
     contribution: 2800000,
     emergencyContribution: 2022000,
-    target: 30000000,
-    annualReturn: 3975000,
+    target: 35000000,
+    annualReturn: 4137500,
     balanceReturn: 162500,
     totalWeight: 100,
   });
@@ -286,16 +333,30 @@ it("connects monthly cash flow to live transactions and updates when TopBar peri
 
   const cashChart = within(within(cashSection).getByRole("figure"));
   // Income = 11M + 3M = 14M; Expenses = 2M + 1.5M + 0.5M + 2M = 6M (excludes 1M Debt transfers); Reserve = 0; Surplus = 8M
-  expect(cashChart.getAllByText("Rp14.000.000")).toHaveLength(2);
+  expect(cashChart.getByText("Rp14.000.000")).toBeVisible();
   expect(cashChart.getAllByText("Rp6.000.000")).toHaveLength(2);
   expect(cashChart.getAllByText("Rp8.000.000")).toHaveLength(2);
   expect(cashChart.queryByText("Shortfall")).toBeNull();
+  const destinationLegend = within(cashChart.getByLabelText("Expenses, surplus & reserve"));
+  expect(destinationLegend.getAllByRole("term").map((term) => term.textContent)).toEqual([
+    "Expenses",
+    "Surplus",
+    "Reserve",
+  ]);
 
-  // Surplus split: 2.8M portfolio (35%) + 5.2M savings (65%), Savings target = 3 * 6M = 18M
+  // Surplus split: 2.8M portfolio (35%) + 5.2M savings (65%), Savings target = fixed Rp35.000.000
   const split = within(screen.getByRole("region", { name: "Monthly surplus" }));
   expect(split.getByText("Rp5.200.000")).toBeVisible();
   expect(split.getByText("Rp2.800.000")).toBeVisible();
-  expect(split.getByText(/of Rp18\.000\.000/)).toBeVisible();
+  expect(split.getByText(/of Rp35\.000\.000/)).toBeVisible();
+  expect(split.queryByText(/months/)).toBeNull();
+
+  // Illustrative annual return highlights annual amount / year
+  const returnsSection = within(screen.getByRole("region", { name: "Illustrative annual return" }));
+  const returnHighlight = returnsSection.getByTestId("annual-return-highlight");
+  expect(returnHighlight).toHaveTextContent("Rp4.137.500");
+  expect(returnHighlight).toHaveTextContent("/ year");
+  expect(returnHighlight).toHaveClass("border-slate-indigo-dark/25", "from-slate-indigo-dark", "text-cream");
 
   // Portfolio allocation stays on untouched Rp15M reference defaults
   const portfolio = within(screen.getByRole("region", { name: "Portfolio allocation" }));
@@ -312,19 +373,24 @@ it("connects monthly cash flow to live transactions and updates when TopBar peri
   expect(cashChart.getByText("Shortfall")).toBeVisible();
   expect(cashChart.getAllByText("Rp2.650.000")).toHaveLength(2);
   expect(split.getAllByText("Rp0").length).toBeGreaterThan(0);
-  expect(split.getByText(/of Rp16\.950\.000/)).toBeVisible();
+  expect(split.getByText(/of Rp35\.000\.000/)).toBeVisible();
 
   // Switching to an empty month renders Rp0 with empty-period notice and no crash
   setState("ui", "currentMonth", new Date(2025, 0, 1).toISOString());
   expect(within(cashSection).getByText("No transactions recorded for this period.")).toBeVisible();
   expect(cashChart.getByText("Add income, expenses, or a reserve to see the cash flow.")).toBeVisible();
+  expect(split.getByText(/of Rp35\.000\.000/)).toBeVisible();
 
   // Deep links back to Dashboard and Portfolio
-  fireEvent.click(within(cashSection).getByRole("link", { name: "Transactions" }));
+  const transactionsLink = within(cashSection).getByRole("link", { name: "See Transactions" });
+  expect(transactionsLink).toHaveAttribute("href", "/#recent-transactions");
+  fireEvent.click(transactionsLink);
   expect(await screen.findByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
   fireEvent.click(links[1]);
   const portfolioAfter = await screen.findByRole("region", { name: "Portfolio allocation" });
-  fireEvent.click(within(portfolioAfter).getByRole("link", { name: "Portfolio" }));
+  const portfolioLink = within(portfolioAfter).getByRole("link", { name: "See portfolio" });
+  expect(portfolioLink).toHaveAttribute("href", "/portfolio#portfolio-list");
+  fireEvent.click(portfolioLink);
   expect(await screen.findByRole("heading", { name: "Portfolio" })).toBeVisible();
 }, 30000);
 
@@ -393,8 +459,9 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   fireEvent.click(summary);
 
   const table = within(billsSection.getByRole("table"));
-  // Synced bills exclude Debt transfers ("Transfer to Jago")
+  // Synced bills exclude Debt transfers ("Transfer to Jago") and show no Synced badge
   expect(table.queryByText("Transfer to Jago")).toBeNull();
+  expect(table.queryByText("Synced")).toBeNull();
 
   // In 21-20 period: Kos KS 830 & Token PLN are Paid; ChatGPT & Tagihan HALO are Unpaid
   const plnRow = within(table.getByRole("rowheader", { name: "Token PLN" }).closest("tr")!);
@@ -413,17 +480,28 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   // Recurring bills edits inline in the checklist table (no modal pencil button)
   expect(billsSection.queryByRole("button", { name: "Edit recurring bills" })).toBeNull();
 
-  // Edit metadata (cardEligible + nextPayment + note) inline on synced bill Token PLN
+  // Edit metadata (cardEligible + day-only nextPayment) inline on synced bill Token PLN
   fireEvent.click(plnRow.getByRole("button", { name: "Edit Token PLN" }));
   expect(table.queryByLabelText("Bill name")).toBeNull();
   expect(table.queryByRole("button", { name: "Remove" })).toBeNull();
-  fireEvent.change(table.getByLabelText("Next payment"), { target: { value: "2026-12-29" } });
-  fireEvent.input(table.getByLabelText("Note (optional)"), { target: { value: "Monthly power" } });
+  expect(table.queryByText("Synced from recurring transactions")).toBeNull();
+  expect(table.queryByLabelText("Note (optional)")).toBeNull();
+
+  const nextInput = table.getByLabelText("Next payment");
+  fireEvent.input(nextInput, { target: { value: "32" } });
+  expect(table.getByText("Enter a day from 1 to 31.")).toBeVisible();
+  fireEvent.click(table.getByRole("button", { name: "Save" }));
+  expect(table.getByLabelText("Next payment")).toBeVisible();
+
+  fireEvent.input(nextInput, { target: { value: "0" } });
+  expect(table.getByText("Enter a day from 1 to 31.")).toBeVisible();
+  fireEvent.input(nextInput, { target: { value: "29" } });
   fireEvent.click(table.getByLabelText("Can pay by card"));
   fireEvent.click(table.getByRole("button", { name: "Save" }));
 
-  // Add a custom manual bill inline via Add bill
+  // Add a custom manual bill inline via Add bill (no note input)
   fireEvent.click(billsSection.getByRole("button", { name: "Add bill" }));
+  expect(table.queryByLabelText("Note (optional)")).toBeNull();
   fireEvent.input(table.getByLabelText("Bill name"), { target: { value: "Parking Pass" } });
   const amountInput = table.getByLabelText("Amount (Rp)");
   fireEvent.input(amountInput, { target: { value: "100000" } });
@@ -435,8 +513,8 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   expect(table.getByLabelText("Bill name")).toHaveValue("Parking Pass");
   fireEvent.click(table.getByRole("button", { name: "Save" }));
 
-  expect(billsSection.getByText("29 Dec 2026")).toBeVisible();
-  expect(billsSection.getByText("Monthly power")).toBeVisible();
+  expect(billsSection.queryByText("29 Dec 2026")).toBeNull();
+  expect(within(table.getByRole("rowheader", { name: "Token PLN" }).closest("tr")!).getByText("29")).toBeVisible();
   // Card eligible total = Token PLN (500k); custom bill checkbox is interactive
   expect(within(billsSection.getByText("Card eligible").closest("div")!).getByText("Rp500.000")).toBeVisible();
   const customCheckbox = billsSection.getByRole("checkbox", { name: "Paid this period: Parking Pass" });
@@ -453,8 +531,7 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   const saved = JSON.parse(localStorage.getItem("finly:planner:v1:test-user")!);
   expect(saved.edits.cashFlow.ledgerBillMeta["ledger-bill:token pln"]).toEqual({
     cardEligible: true,
-    nextPayment: "2026-12-29",
-    note: "Monthly power",
+    nextPayment: "29",
   });
   expect(saved.edits.cashFlow.customBills).toHaveLength(1);
   expect(saved.edits.cashFlow.customBills[0]).toMatchObject({
@@ -467,18 +544,43 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
     throw new DOMException("Storage is full", "QuotaExceededError");
   });
   try {
-    fireEvent.input(table.getByLabelText("Note (optional)"), { target: { value: "Draft note" } });
+    fireEvent.input(table.getByLabelText("Next payment"), { target: { value: "15" } });
     fireEvent.click(table.getByRole("button", { name: "Save" }));
     expect(billsSection.getByRole("alert")).toHaveTextContent("Try saving again.");
-    expect(table.getByLabelText("Note (optional)")).toHaveValue("Draft note");
+    expect(table.getByLabelText("Next payment")).toHaveValue("15");
     fireEvent.click(table.getByRole("button", { name: "Save" }));
   } finally {
     storage.mockRestore();
   }
-  expect(table.getByText("Draft note")).toBeVisible();
+  expect(within(table.getByRole("rowheader", { name: "Parking Pass" }).closest("tr")!).getByText("15")).toBeVisible();
   fireEvent.click(table.getByRole("button", { name: "Edit Parking Pass" }));
   fireEvent.click(table.getByRole("button", { name: "Remove" }));
   expect(table.queryByRole("rowheader", { name: "Parking Pass" })).toBeNull();
+
+  // Legacy ISO YYYY-MM-DD nextPayment in localStorage renders as day number only and pre-fills day on edit
+  cleanup();
+  localStorage.setItem(
+    "finly:planner:v1:test-user",
+    JSON.stringify({
+      version: 1,
+      edits: {
+        cashFlow: {
+          ledgerBillMeta: {
+            "ledger-bill:token pln": { cardEligible: false, nextPayment: "2026-12-29" },
+          },
+        },
+      },
+    }),
+  );
+  renderRoute();
+  const legacyBillsSection = within(await screen.findByRole("region", { name: "Recurring bills" }));
+  fireEvent.click(legacyBillsSection.getByText("Bill checklist").closest("summary")!);
+  const legacyTable = within(legacyBillsSection.getByRole("table"));
+  const legacyPlnRow = within(legacyTable.getByRole("rowheader", { name: "Token PLN" }).closest("tr")!);
+  expect(legacyPlnRow.getByText("29")).toBeVisible();
+  expect(legacyPlnRow.queryByText("29 Dec 2026")).toBeNull();
+  fireEvent.click(legacyPlnRow.getByRole("button", { name: "Edit Token PLN" }));
+  expect(legacyTable.getByLabelText("Next payment")).toHaveValue("29");
 }, 30000);
 
 it("requires authentication on a direct link", async () => {
@@ -511,7 +613,7 @@ it("shows loading state, surfaces initial error with working retry, and isolates
   // Recovers once retry succeeds
   const cashSection = await screen.findByRole("region", { name: "Monthly cash flow" });
   expect(getTxSpy).toHaveBeenCalledTimes(2);
-  expect(within(cashSection).getAllByText("Rp14.000.000")).toHaveLength(2);
+  expect(within(cashSection).getByText("Rp14.000.000")).toBeVisible();
 
   // Edit Reserve for test-user and verify portfolio edit & per-user isolation remain intact
   const cashEditor = openEditor("Edit cash flow");
@@ -533,7 +635,9 @@ it("validates numeric bounds, custom bill fields, and preserves drafts on storag
 
   const surplus = openEditor("Edit monthly surplus");
   const contribution = surplus.getByLabelText("Portfolio contribution (Rp)");
-  const target = surplus.getByLabelText("Savings target");
+  const savings = surplus.getByLabelText("Savings balance (Rp)");
+  expect(surplus.queryByLabelText("Savings target")).toBeNull();
+  expect(surplus.getByText("Saved for 21 Nov 2026 – 20 Dec 2026.")).toBeVisible();
 
   fireEvent.input(contribution, { target: { value: "Rp 1.500.000" } });
   expect(contribution).toHaveAttribute("aria-invalid", "false");
@@ -542,14 +646,44 @@ it("validates numeric bounds, custom bill fields, and preserves drafts on storag
   fireEvent.input(contribution, { target: { value: "0" } });
   expect(contribution).toHaveAttribute("aria-invalid", "false");
 
-  fireEvent.input(target, { target: { value: "120.1" } });
-  expect(surplus.getByText("Enter a value from 0 months to 120 months.")).toBeVisible();
-  fireEvent.input(target, { target: { value: "3,25" } });
-  expect(surplus.getByText("Use increments of 0.1.")).toBeVisible();
-  fireEvent.input(target, { target: { value: "3,5" } });
-  expect(target).toHaveAttribute("aria-invalid", "false");
+  fireEvent.input(savings, { target: { value: "12000000" } });
+  expect(savings).toHaveValue("12.000.000");
   saveEditor();
   expect(screen.queryByRole("dialog")).toBeNull();
+
+  const splitRegion = () => within(screen.getByRole("region", { name: "Monthly surplus" }));
+  expect(splitRegion().getByText("Rp12.000.000")).toBeVisible();
+  expect(splitRegion().getByText(/of Rp35\.000\.000/)).toBeVisible();
+  expect(splitRegion().getByText("34,3%")).toBeVisible();
+  expect(
+    within(screen.getByRole("region", { name: "Illustrative annual return" })).getByText(
+      /At current savings balance · Rp390\.000\/year/,
+    ),
+  ).toBeVisible();
+
+  setState("ui", "datePeriod", "1-30");
+  expect(splitRegion().getByText(/of Rp35\.000\.000/)).toBeVisible();
+  expect(splitRegion().getByText("0%")).toBeVisible();
+
+  const decSurplus = openEditor("Edit monthly surplus");
+  expect(decSurplus.getByText("Saved for 1 Dec 2026 – 31 Dec 2026.")).toBeVisible();
+  fireEvent.input(decSurplus.getByLabelText("Savings balance (Rp)"), {
+    target: { value: "7000000" },
+  });
+  saveEditor();
+  expect(splitRegion().getByText("Rp7.000.000")).toBeVisible();
+  expect(splitRegion().getByText("20%")).toBeVisible();
+
+  setState("ui", "datePeriod", "21-20");
+  expect(splitRegion().getByText("Rp12.000.000")).toBeVisible();
+  expect(splitRegion().getByText(/of Rp35\.000\.000/)).toBeVisible();
+
+  const savedSurplus = JSON.parse(localStorage.getItem("finly:planner:v1:test-user")!);
+  expect(savedSurplus.edits.cashFlow.savingsBalance).toBeUndefined();
+  expect(savedSurplus.edits.cashFlow.savingsBalanceByPeriod).toEqual({
+    "2026-11-21/2026-12-20": 12000000,
+    "2026-12-01/2026-12-31": 7000000,
+  });
 
   // Add a custom bill inline in the checklist table then test validation & Cancel
   const billsSection = within(screen.getByRole("region", { name: "Recurring bills" }));
@@ -639,4 +773,97 @@ it("accepts alternate source values and handles loading, error, and missing data
   expect(retry).toHaveBeenCalledTimes(1);
   setStatus("missing");
   expect(screen.getByRole("status")).toHaveTextContent("Scenario data is unavailable");
+});
+
+it("shows the three income sources in the monthly cash flow legend", async () => {
+  vi.mocked(expenseData.getTransactions).mockResolvedValue([
+    ...sampleLedgerTransactions.map((tx) =>
+      tx.id === "tx-bonus" ? { ...tx, category: "Income", name: "Bulanan Om Rudi" } : tx,
+    ),
+    {
+      id: "tx-refund",
+      type: "income",
+      category: "Transfer",
+      name: "Reimbursement",
+      amount: 250000,
+      date: "2026-12-03T10:00:00",
+      note: "",
+    },
+  ]);
+
+  renderRoute();
+  const cashSection = await screen.findByRole("region", { name: "Monthly cash flow" });
+  const chart = within(cashSection);
+  const rows = () => within(chart.getByLabelText("Income & shortfall"));
+  const terms = rows().getAllByRole("term");
+  expect(terms.map((term) => term.textContent)).toEqual([
+    "Gaji",
+    "Bulanan Om Rudi",
+    "Transfer Refunds",
+  ]);
+  for (const term of terms) {
+    expect(term.firstElementChild).toHaveClass("rounded-full");
+  }
+  expect(chart.getByText("Total income").nextElementSibling).toHaveTextContent("Rp14.250.000");
+  expect(chart.getByText("Rp14.250.000")).toBeVisible();
+  expect(rows().getByText("Gaji").nextElementSibling).toHaveTextContent("Rp11.000.000");
+  expect(rows().getByText("Bulanan Om Rudi").nextElementSibling).toHaveTextContent("Rp3.000.000");
+  expect(rows().getByText("Transfer Refunds").nextElementSibling).toHaveTextContent("Rp250.000");
+
+  setState("ui", "datePeriod", "1-30");
+  expect(rows().getByText("Gaji").nextElementSibling).toHaveTextContent("Rp0");
+  expect(chart.getByText("Total income").nextElementSibling).toHaveTextContent("Rp3.250.000");
+});
+
+it("hydrates remote scenario over stale local cache and retries failed remote saves", async () => {
+  localStorage.setItem(
+    "finly:planner:v1:test-user",
+    JSON.stringify({
+      version: 1,
+      edits: {
+        cashFlow: {
+          reserve: 100000,
+          savingsBalanceByPeriod: { "2026-11-21/2026-12-20": 2000000 },
+        },
+      },
+    }),
+  );
+  plannerDb.scenarios.set("test-user", {
+    cashFlow: {
+      reserve: 500000,
+      savingsBalanceByPeriod: { "2026-11-21/2026-12-20": 15000000 },
+    },
+  });
+
+  renderRoute();
+  const splitRegion = () => within(awaitOrGet("Monthly surplus"));
+  function awaitOrGet(name: string) {
+    return screen.getByRole("region", { name });
+  }
+  await screen.findByRole("region", { name: "Monthly cash flow" });
+
+  // Remote scenario overrides stale local reserve and period savings balance
+  await waitFor(() => {
+    expect(splitRegion().getByText("Rp7.500.000")).toBeVisible();
+    expect(splitRegion().getByText("Rp15.000.000")).toBeVisible();
+  });
+  const cached = JSON.parse(localStorage.getItem("finly:planner:v1:test-user")!);
+  expect(cached.edits.cashFlow.reserve).toBe(500000);
+  expect(cached.edits.cashFlow.savingsBalanceByPeriod["2026-11-21/2026-12-20"]).toBe(15000000);
+
+  // Remote save failure shows a non-blocking alert with Retry and recovers when retried
+  plannerDb.failSave = true;
+  const cashEditor = openEditor("Edit cash flow");
+  fireEvent.input(cashEditor.getByLabelText("Reserve (Rp)"), { target: { value: "750000" } });
+  saveEditor();
+
+  const syncAlert = await screen.findByRole("alert");
+  expect(syncAlert).toHaveTextContent("Couldn’t sync your scenario to your account.");
+
+  plannerDb.failSave = false;
+  fireEvent.click(within(syncAlert).getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  expect((plannerDb.scenarios.get("test-user") as { cashFlow?: { reserve?: number } }).cashFlow?.reserve).toBe(
+    750000,
+  );
 });

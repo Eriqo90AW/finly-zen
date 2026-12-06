@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, onMount, Show, type ParentProps } from "solid-js";
 import { benchmarkRows } from "../../../data/plannerData";
 import { formatRupiah } from "../../../utils/format";
+import type { MoneyLine } from "../../../utils/planner";
 
 export const palette = ["#286249", "#4f8a77", "#b48b45", "#526891", "#8a6385", "#607c50"];
 export const cryptoColor = "#c76a15";
@@ -40,6 +41,7 @@ export function SectionGroup(props: ParentProps<{ label: string }>) {
 
 export function CashFlowAlluvial(props: {
   income: number;
+  incomeBreakdown?: readonly MoneyLine[];
   expense: number;
   reserve: number;
   surplus: number;
@@ -52,6 +54,17 @@ export function CashFlowAlluvial(props: {
     { name: "Income", value: props.income, color: "#286249", offset: 0 },
     { name: "Shortfall", value: shortfall(), color: "#a65049", offset: props.income },
   ];
+  const incomeSummary = () => {
+    const [income, deficit] = sources();
+    return [
+      ...(props.incomeBreakdown ?? []).map(({ label, amount }) => ({
+        name: label,
+        value: amount,
+        color: income.color,
+      })),
+      ...(deficit.value > 0 ? [deficit] : []),
+    ];
+  };
   const destinations = () => [
     { name: "Expenses", value: props.expense, color: "#b58266", offset: 0 },
     { name: "Reserve", value: props.reserve, color: "#b48b45", offset: props.expense },
@@ -62,6 +75,10 @@ export function CashFlowAlluvial(props: {
       offset: props.expense + props.reserve,
     },
   ];
+  const destinationSummary = () => {
+    const [expenses, reserve, surplus] = destinations();
+    return [expenses, surplus, reserve];
+  };
   const outgoing = () => destinations().filter((node) => node.value > 0);
   const scale = (value: number) => (140 * value) / Math.max(1, total());
   const sourceY = (offset: number) => 8 + scale(offset);
@@ -105,6 +122,12 @@ export function CashFlowAlluvial(props: {
   return (
     <figure class="min-w-0">
       <figcaption class="sr-only">Monthly cash flow, in rupiah</figcaption>
+      <div class="mb-2 flex flex-wrap items-baseline gap-x-2 pl-1">
+        <span class="text-sm font-medium text-earth">Total income</span>
+        <strong class="wrap-anywhere text-lg font-bold tabular-nums text-forest sm:text-xl">
+          {currency(props.income)}
+        </strong>
+      </div>
       <Show
         when={total() > 0}
         fallback={
@@ -122,12 +145,6 @@ export function CashFlowAlluvial(props: {
             }
           }}
         >
-          <div class="mb-2 flex flex-wrap items-baseline gap-x-2 pl-1">
-            <span class="text-sm font-medium text-earth">Total income</span>
-            <strong class="wrap-anywhere text-lg font-bold tabular-nums text-forest sm:text-xl">
-              {currency(props.income)}
-            </strong>
-          </div>
           <div class="relative">
             <svg viewBox="0 0 320 180" preserveAspectRatio="none" class="h-40 w-full sm:h-48">
               <For each={ribbons()}>
@@ -219,9 +236,9 @@ export function CashFlowAlluvial(props: {
           each={[
             {
               label: "Income & shortfall",
-              nodes: sources().filter((node) => node.name === "Income" || node.value > 0),
+              nodes: incomeSummary(),
             },
-            { label: "Expenses, reserve & surplus", nodes: destinations() },
+            { label: "Expenses, surplus & reserve", nodes: destinationSummary() },
           ]}
         >
           {(group) => (

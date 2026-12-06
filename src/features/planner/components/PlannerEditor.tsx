@@ -3,6 +3,7 @@ import { formatRupiah } from "../../../utils/format";
 import type { CashFlowPlan, CashFlowPlanEdits, PlannedAsset, PortfolioPlan, Scenario, ScenarioEdits } from "../../../utils/planner";
 import CashFlowBreakdownList from "./CashFlowBreakdownList";
 import { EditorRow, Field, NumberField, TextField, editorButton, editorFocus, editorInput, type FieldDraft } from "./EditorFields";
+import { formatBillDate } from "./PlannerCharts";
 
 export const editorLabels = {
   cashFlow: "Edit income & expenses",
@@ -46,12 +47,15 @@ function ItemList(props: ParentProps<{ title: string; detail?: string; addLabel:
 export default function PlannerEditor(props: {
   kind: PlannerEditorKind;
   scenario: Scenario;
+  period: { start: string; end: string };
   isLedgerCashFlow?: boolean;
   expenseBreakdown?: string;
   save: (patch: ScenarioEdits) => boolean;
   close: () => void;
 }) {
   const initial = props.scenario;
+  const initialPeriod = props.period;
+  const initialPeriodKey = `${initialPeriod.start}/${initialPeriod.end}`;
   const isLedger = Boolean(props.isLedgerCashFlow);
   const [draft, setDraft] = createSignal(initial);
   const [view, setView] = createSignal<View>();
@@ -188,8 +192,6 @@ export default function PlannerEditor(props: {
       ? changes(initial.cashFlow, cash(), [
           "reserve",
           "requestedContribution",
-          "savingsBalance",
-          "targetMonths",
           "savingsRate",
         ])
       : changes(initial.cashFlow, cash(), [
@@ -197,10 +199,11 @@ export default function PlannerEditor(props: {
           "expenses",
           "reserve",
           "requestedContribution",
-          "savingsBalance",
-          "targetMonths",
           "savingsRate",
         ]);
+    if (cash().savingsBalance !== initial.cashFlow.savingsBalance) {
+      cashFlow.savingsBalanceByPeriod = { [initialPeriodKey]: cash().savingsBalance };
+    }
     const portfolioEdits = changes(initial.portfolio, portfolio(), ["capital", "baskets", "assets", "returnRate"]);
     const patch: ScenarioEdits = {};
     if (Object.keys(cashFlow).length) patch.cashFlow = cashFlow;
@@ -299,8 +302,7 @@ export default function PlannerEditor(props: {
             </Match>
             <Match when={props.kind === "allocation"}>
               <NumberField draft={fieldDraft} id="planner-contribution" label="Portfolio contribution (Rp)" unit="Rp" value={cash().requestedContribution} change={requestedContribution => editCash({ requestedContribution })} />
-              <NumberField draft={fieldDraft} id="planner-savings" label="Savings balance (Rp)" unit="Rp" value={cash().savingsBalance} change={savingsBalance => editCash({ savingsBalance })} />
-              <NumberField draft={fieldDraft} id="planner-target" label="Savings target" unit="months" hint="Your monthly expenses and reserve are multiplied by this number." value={cash().targetMonths} max={120} step={0.1} change={targetMonths => editCash({ targetMonths })} />
+              <NumberField draft={fieldDraft} id="planner-savings" label="Savings balance (Rp)" unit="Rp" hint={`Saved for ${formatBillDate(initialPeriod.start)} – ${formatBillDate(initialPeriod.end)}.`} value={cash().savingsBalance} change={savingsBalance => editCash({ savingsBalance })} />
             </Match>
             <Match when={props.kind === "portfolio"}>
               <p role="status" class="rounded-lg bg-sage px-3 py-2 text-sm text-forest" classList={{ "!bg-sand !text-[#854d0e]": targetWeight() > 100 }}>

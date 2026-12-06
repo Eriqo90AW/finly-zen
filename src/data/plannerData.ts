@@ -1,4 +1,4 @@
-import type { CashFlowPlan, PortfolioPlan, RecurringBill, Scenario } from "../utils/planner";
+import type { CashFlowPlan, MoneyLine, PortfolioPlan, RecurringBill, Scenario } from "../utils/planner";
 
 interface ReadySource<T> {
   status: "ready";
@@ -15,6 +15,7 @@ export type ScenarioSource<T> =
 
 export interface CashFlowRecord {
   inputs: CashFlowPlan;
+  incomeBreakdown?: readonly MoneyLine[];
   referenceExpenseBreakdown?: string;
   periodTransactionCount?: number;
   warning?: string;
@@ -40,8 +41,7 @@ export const referencePortfolioId = "reference-pluang";
 export const ledgerCashFlowDefaults = {
   reserve: 0,
   requestedContribution: 2800000,
-  savingsBalance: 5000000,
-  targetMonths: 3,
+  savingsBalance: 0,
   savingsRate: 3.25,
 };
 
@@ -73,7 +73,7 @@ const reference: Scenario = {
       { id: "previous", label: "Previous-month payment", amount: 6000000 },
     ],
     bills, reserve: 350000, requestedContribution: 2800000,
-    savingsBalance: 5000000, targetMonths: 3, savingsRate: 3.25,
+    savingsBalance: 5000000, savingsRate: 3.25,
   },
   portfolio: {
     capital: 15000000, returnRate: 20,

@@ -1,6 +1,7 @@
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import type { ApexOptions } from "apexcharts";
 import { SolidApexCharts } from "solid-apexcharts";
+import { preferencesState, updateUserPreferences } from "../../../store/preferencesStore";
 import type { EarningsActualsChartProps } from "../../../types";
 import { formatUSD } from "../../../utils/format";
 
@@ -13,13 +14,18 @@ interface EpsPoint {
 }
 
 export const EarningsActualsChart = (props: EarningsActualsChartProps) => {
-  const [periodType, setPeriodType] = createSignal<"annual" | "quarterly">(
-    (localStorage.getItem("finly_earnings_chart_period") as "annual" | "quarterly") || "quarterly",
-  );
+  const periodType = (): "annual" | "quarterly" =>
+    preferencesState.prefs.uiPrefs.markets.earningsChartPeriod;
 
-  createEffect(() => {
-    localStorage.setItem("finly_earnings_chart_period", periodType());
-  });
+  const setPeriodType = (period: "annual" | "quarterly") => {
+    updateUserPreferences({
+      uiPrefs: {
+        markets: {
+          earningsChartPeriod: period,
+        },
+      },
+    });
+  };
 
   const epsData = createMemo<EpsPoint[]>(() => {
     const epsActuals = props.data.earnings_estimates?.eps_actuals_vs_estimates || [];

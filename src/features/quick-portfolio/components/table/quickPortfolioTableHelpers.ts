@@ -6,68 +6,6 @@ import type {
   SortOrder,
 } from "../../types";
 
-const STORAGE_HIDE_FX = "finly_zen_quick_portfolio_hide_fx_rate";
-const STORAGE_SORT_BY = "finly_zen_quick_portfolio_sort_by";
-const STORAGE_SORT_ORDER = "finly_zen_quick_portfolio_sort_order";
-const STORAGE_ASSET_TYPE = "finly_zen_quick_portfolio_asset_type_filter";
-
-export const readHideFxRate = (): boolean => {
-  try {
-    return localStorage.getItem(STORAGE_HIDE_FX) === "true";
-  } catch {
-    return false;
-  }
-};
-
-export const saveHideFxRate = (value: boolean): void => {
-  try {
-    localStorage.setItem(STORAGE_HIDE_FX, String(value));
-  } catch {
-    // ignore storage errors
-  }
-};
-
-export const readSortBy = (): SortKey => {
-  try {
-    return (localStorage.getItem(STORAGE_SORT_BY) as SortKey) || "value";
-  } catch {
-    return "value";
-  }
-};
-
-export const readSortOrder = (): SortOrder => {
-  try {
-    return (localStorage.getItem(STORAGE_SORT_ORDER) as SortOrder) || "desc";
-  } catch {
-    return "desc";
-  }
-};
-
-export const saveSortPrefs = (key: SortKey, order: SortOrder): void => {
-  try {
-    localStorage.setItem(STORAGE_SORT_BY, key);
-    localStorage.setItem(STORAGE_SORT_ORDER, order);
-  } catch (e) {
-    console.warn("localStorage sorting persistence failed:", e);
-  }
-};
-
-export const readAssetTypeFilter = (): string => {
-  try {
-    return localStorage.getItem(STORAGE_ASSET_TYPE) || "ALL";
-  } catch {
-    return "ALL";
-  }
-};
-
-export const saveAssetTypeFilter = (category: string): void => {
-  try {
-    localStorage.setItem(STORAGE_ASSET_TYPE, category);
-  } catch (e) {
-    console.warn("localStorage asset type filter persistence failed:", e);
-  }
-};
-
 export const getNextSortOrder = (
   currentKey: SortKey,
   currentOrder: SortOrder,
