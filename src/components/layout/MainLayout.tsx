@@ -1,10 +1,9 @@
-import { chatOwner } from "../../store/intelligenceStore";
 import { ParentProps, createEffect, createSignal, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
-import InsightsSidebar from "../screen-dashboard/InsightsSidebar";
-import AddExpenseSlideOver from "../screen-dashboard/modules/AddExpenseSlideOver";
+import { InsightsSidebar } from "../../features/intelligence";
+import { AddExpenseSlideOver } from "../../features/transactions";
 import TransactionToastRegion from "../common/TransactionToastRegion";
 
 // Keep a map of pathnames to scroll positions
@@ -40,8 +39,6 @@ const MainLayout = (props: ParentProps) => {
     });
   });
 
-  const isTradingJournal = () => location.pathname.startsWith("/trading-journal");
-
   return (
     <div class="flex h-dvh overflow-hidden bg-page-bg relative">
       {/* Desktop Fixed Left Sidebar */}
@@ -71,23 +68,19 @@ const MainLayout = (props: ParentProps) => {
         <main 
           ref={mainRef}
           onScroll={handleScroll}
-          class="flex-1 p-3 sm:p-4 lg:p-6 custom-scrollbar"
-          classList={{
-            "overflow-hidden": isTradingJournal(),
-            "overflow-y-auto": !isTradingJournal(),
-          }}
+          class="flex-1 p-3 sm:p-4 lg:p-6 custom-scrollbar overflow-y-auto"
         >
           <div class="max-w-[1400px] mx-auto w-full">
             {props.children}
           </div>
         </main>
 
-        <Show when={chatOwner()} keyed>{(_uid) => <AddExpenseSlideOver />}</Show>
+        <AddExpenseSlideOver />
         <TransactionToastRegion />
       </div>
 
       {/* Right Insights Sidebar */}
-      <Show when={chatOwner()} keyed>{(_uid) => <InsightsSidebar />}</Show>
+      <InsightsSidebar />
     </div>
   );
 };

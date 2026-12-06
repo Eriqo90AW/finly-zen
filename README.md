@@ -1,37 +1,38 @@
-# Finly Zen
+## Usage
 
-Finly Zen is a Solid and Vite app for tracking personal finances, investments, and savings.
+Those templates dependencies are maintained via [pnpm](https://pnpm.io) via `pnpm up -Lri`.
 
-## Local development
-
-Use Node.js 22.12 or later and pnpm. The project pins pnpm in `package.json` and requires it for dependency installation.
+This is the reason you see a `pnpm-lock.yaml`. That being said, any package manager will work. This file can be safely be removed once you clone a template.
 
 ```bash
-corepack enable pnpm
-pnpm install --frozen-lockfile
-cp .env.example .env
+$ npm install # or pnpm install or yarn install
 ```
 
-Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `.env` for your Supabase project. The example file lists the optional settings.
+### Learn more on the [Solid Website](https://solidjs.com) and come chat with us on our [Discord](https://discord.com/invite/solidjs)
 
-```bash
-pnpm dev
-```
+## Available Scripts
 
-Open [http://localhost:3077](http://localhost:3077). If the Corepack shim cannot be enabled on your machine, you can run the same commands through `corepack pnpm`.
+In the project directory, you can run:
 
-## Checks and build
+### `npm run dev` or `npm start`
 
-```bash
-pnpm test:run
-pnpm build
-pnpm serve
-```
+Runs the app in the development mode.<br>
+Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
 
-The test suite runs with placeholder Supabase settings and does not require a live database.
+The page will reload if you make edits.<br>
+
+### `npm run build`
+
+Builds the app for production to the `dist` folder.<br>
+It correctly bundles Solid in production mode and optimizes the build for the best performance.
+
+The build is minified and the filenames include the hashes.<br>
+Your app is ready to be deployed!
 
 ## Deployment
 
-Apply the SQL migrations in `supabase/migrations` to your Supabase project before deploying the corresponding frontend. The ledger and setup changes require `20261125000000_ledger_and_setup.sql`.
+You can deploy the `dist` folder to any static host provider (netlify, surge, now, etc.)
 
-Build with `pnpm build` and publish `dist/` to a static host. Configure the host to serve `index.html` for app routes such as `/reports` and `/payday-planner`.
+## This project was created with the [Solid CLI](https://github.com/solidjs-community/solid-cli)
+
+pushed by finly zen agent

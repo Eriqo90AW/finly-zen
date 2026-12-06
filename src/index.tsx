@@ -1,28 +1,28 @@
 /* @refresh reload */
 import './index.css';
 import { render } from 'solid-js/web';
-import { Router, Route } from '@solidjs/router';
-import { Show, Component } from 'solid-js';
-import 'solid-devtools';
+import { Router, Route, type RouteSectionProps } from '@solidjs/router';
+import { Show, lazy, type Component } from 'solid-js';
+
+if (import.meta.env.DEV) {
+  void import("solid-devtools");
+}
 
 import App from './App';
-import Landing from "./pages/Landing";
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import Dashboard from "./pages/Dashboard";
-import Transactions from "./pages/Transactions";
-import Budgets from "./pages/Budgets";
-import Goals from "./pages/Goals";
-import Reports from "./pages/Reports";
-import PaydayPlanner from "./pages/PaydayPlanner";
-import StockDashboard from "./pages/StockDashboard";
-import Portfolio from "./pages/Portfolio";
-import Dividend from "./pages/Dividend";
-import QuickPortfolio from "./pages/QuickPortfolio";
-import TradingJournal from "./pages/TradingJournal";
-import MarketCapList from "./pages/MarketCapList";
-import ProtectedRoute from "./components/auth/ProtectedRoute";
+import { ProtectedRoute } from "./features/auth";
 import { useAuth } from "./context/authContext";
+
+const Landing = lazy(() => import("./pages/Landing"));
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Budgets = lazy(() => import("./pages/Budgets"));
+const Goals = lazy(() => import("./pages/Goals"));
+const Reports = lazy(() => import("./pages/Reports"));
+const StockDashboard = lazy(() => import("./pages/StockDashboard"));
+const Portfolio = lazy(() => import("./pages/Portfolio"));
+const QuickPortfolio = lazy(() => import("./pages/QuickPortfolio"));
+const MarketCapList = lazy(() => import("./pages/MarketCapList"));
 
 const root = document.getElementById('root');
 
@@ -50,8 +50,8 @@ const RootView: Component = () => {
   );
 };
 
-const withAuth = (Comp: Component<any>): Component<any> => {
-  return (props: any) => (
+const withAuth = (Comp: Component<RouteSectionProps>): Component<RouteSectionProps> => {
+  return (props) => (
     <ProtectedRoute>
       <Comp {...props} />
     </ProtectedRoute>
@@ -65,10 +65,8 @@ render(
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/dashboard" component={withAuth(Dashboard)} />
-      <Route path="/transactions" component={withAuth(Transactions)} />
       <Route path="/budgets" component={withAuth(Budgets)} />
       <Route path="/goals" component={withAuth(Goals)} />
-      <Route path="/payday-planner" component={withAuth(PaydayPlanner)} />
       <Route path="/reports" component={withAuth(Reports)} />
       <Route path="/stock/:ticker" component={withAuth(StockDashboard)} />
       <Route path="/markets/list" component={withAuth(MarketCapList)} />
@@ -76,8 +74,6 @@ render(
       <Route path="/portfolio/:id" component={withAuth(Portfolio)} />
       <Route path="/portfolio/:id/trades" component={withAuth(Portfolio)} />
       <Route path="/quick-portfolio" component={withAuth(QuickPortfolio)} />
-      <Route path="/dividend" component={withAuth(Dividend)} />
-      <Route path="/trading-journal" component={withAuth(TradingJournal)} />
     </Router>
   ),
   root!

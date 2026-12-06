@@ -43,8 +43,8 @@ const mockUserContext: UserContext = {
   goals: [],
   currentPage: {
     name: "Dashboard",
-    category: "Expense",
     path: "/",
+    category: "Expense",
     focus: "Overview",
     assistantName: "Finly",
     assistantRole: "Financial Assistant",
