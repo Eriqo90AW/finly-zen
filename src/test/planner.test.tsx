@@ -385,7 +385,7 @@ it("connects monthly cash flow to live transactions and updates when TopBar peri
   expect(barCarried("GDX · 10%")[1]).toHaveStyle({ left: "20%", width: "20%" });
   expect(barCarried("ADRO · 10%")).toHaveLength(8);
   const benchmarkTable = within(screen.getByRole("region", { name: "Benchmark table" }));
-  expect(benchmarkTable.getAllByText("Highest return")).toHaveLength(11);
+  expect(benchmarkTable.getAllByText("Highest return")).toHaveLength(10);
 
   // Switching TopBar period to 1-30 (1 Dec - 31 Dec) recalculates DB income, expenses, shortfall, and contribution
   setState("ui", "datePeriod", "1-30");
@@ -927,4 +927,65 @@ it("hydrates remote scenario over stale local cache and retries failed remote sa
   expect((plannerDb.scenarios.get("test-user") as { cashFlow?: { reserve?: number } }).cashFlow?.reserve).toBe(
     750000,
   );
+});
+
+it("displays the updated historical benchmark periods, defaults to CAGR up to 2026 YTD, and renders N/A placeholders", async () => {
+  const expectedPeriods = [
+    "2021",
+    "2022",
+    "2023",
+    "2024",
+    "2025",
+    "2026 YTD",
+    "CAGR up to 2025",
+    "CAGR up to 2026 YTD",
+    "Total up to 2025",
+    "Total up to 2026 YTD",
+    "Last 6 months",
+    "Last 3 months",
+    "Last month",
+  ];
+
+  renderRoute("/planner");
+  const benchmarkSection = await screen.findByRole("region", { name: "Historical benchmark" });
+  const periodGroup = within(within(benchmarkSection).getByRole("group", { name: "Benchmark period" }));
+  const periodButtons = periodGroup.getAllByRole("button");
+
+  expect(periodButtons.map((button) => button.textContent?.trim())).toEqual(expectedPeriods);
+  expect(periodGroup.queryByRole("button", { name: "Start 2021–end 2022" })).toBeNull();
+  expect(periodGroup.queryByRole("button", { name: "Year to date" })).toBeNull();
+  expect(periodGroup.getByRole("button", { name: "CAGR up to 2026 YTD" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  const chart = within(within(benchmarkSection).getByRole("figure"));
+  expect(chart.getByText("CAGR up to 2026 YTD")).toBeVisible();
+  expect(chart.getByText("+26,6%")).toBeVisible();
+  expect(chart.getByText("Highest return")).toBeVisible();
+
+  fireEvent.click(periodGroup.getByRole("button", { name: "Last 6 months" }));
+  expect(periodGroup.getByRole("button", { name: "Last 6 months" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(chart.getByText("Return data for Last 6 months is not available yet.")).toBeVisible();
+  expect(chart.getAllByText("N/A")).toHaveLength(5);
+  expect(chart.queryByText("Highest return")).toBeNull();
+
+  fireEvent.click(periodGroup.getByRole("button", { name: "2026 YTD" }));
+  expect(chart.getByText("+17,9%")).toBeVisible();
+  expect(chart.getByText("+19,4%")).toBeVisible();
+  expect(chart.getByText("Highest return")).toBeVisible();
+
+  const benchmarkTable = within(screen.getByRole("region", { name: "Benchmark table" }));
+  const rowHeaders = benchmarkTable.getAllByRole("rowheader");
+  expect(rowHeaders.map((header) => header.textContent?.trim())).toEqual(expectedPeriods);
+  expect(benchmarkTable.getAllByText("Highest return")).toHaveLength(10);
+
+  for (const period of ["Last 6 months", "Last 3 months", "Last month"]) {
+    const row = benchmarkTable.getByRole("rowheader", { name: period }).closest("tr");
+    if (!row) throw new Error(`Missing benchmark row for ${period}`);
+    expect(within(row).getAllByText("N/A")).toHaveLength(5);
+  }
 });

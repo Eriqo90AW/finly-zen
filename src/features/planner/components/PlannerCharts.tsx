@@ -9,8 +9,10 @@ export const currency = formatRupiah;
 export const percent = (value: number) =>
   `${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(value)}%`;
 export const cssPercent = (value: number) => `${value}%`;
-export const benchmarkPercent = (value: number) =>
-  `${value >= 0 ? "+" : "−"}${Math.abs(value).toLocaleString("id-ID", { minimumFractionDigits: 1 })}%`;
+export const benchmarkPercent = (value: number | null) =>
+  value === null
+    ? "N/A"
+    : `${value >= 0 ? "+" : "−"}${Math.abs(value).toLocaleString("id-ID", { minimumFractionDigits: 1 })}%`;
 export const focusClass =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest";
 export const actionClass =
@@ -375,10 +377,17 @@ export function BarRows(props: { rows: ChartBar[]; cumulative?: boolean; scaleMa
   );
 }
 
-export function BenchmarkColumns(props: { rows: ChartBar[]; period: string }) {
-  const highestReturn = () => Math.max(...props.rows.map((row) => row.value));
-  const maximum = () => Math.max(0, highestReturn());
-  const minimum = () => Math.min(0, ...props.rows.map((row) => row.value));
+type BenchmarkBar = { label: string; value: number | null; display: string; color?: string };
+
+export function BenchmarkColumns(props: { rows: BenchmarkBar[]; period: string }) {
+  const numericValues = () =>
+    props.rows.map((row) => row.value).filter((value): value is number => value !== null);
+  const hasData = () => numericValues().length > 0;
+  const highestReturn = () => (hasData() ? Math.max(...numericValues()) : null);
+  const maximum = () => (hasData() ? Math.max(0, ...numericValues()) : 0);
+  const minimum = () => (hasData() ? Math.min(0, ...numericValues()) : 0);
+  const isHighest = (value: number | null) =>
+    value !== null && highestReturn() !== null && value === highestReturn();
   const scale = (value: number) => cssPercent((value / (maximum() - minimum() || 1)) * 100);
   const zero = () => scale(-minimum());
   const columns = () => `repeat(${props.rows.length}, minmax(0, 1fr))`;
@@ -386,33 +395,50 @@ export function BenchmarkColumns(props: { rows: ChartBar[]; period: string }) {
   return (
     <figure id="historical-benchmark-chart" class="min-w-0 px-3 py-4 sm:px-4">
       <figcaption class="mb-4 text-sm font-semibold text-forest">{props.period}</figcaption>
-      <div aria-hidden="true" class="relative ml-7">
-        <div class="absolute inset-x-0 z-10 border-t border-forest/40" style={{ bottom: zero() }}>
-          <span class="absolute right-full -translate-y-1/2 pr-1.5 text-xs text-earth">0%</span>
+      <Show
+        when={hasData()}
+        fallback={
+          <div class="flex h-40 items-center justify-center rounded-lg border border-dashed border-forest/20 bg-sage/20 px-4 text-center sm:h-48">
+            <p class="text-sm font-medium text-earth">
+              Return data for {props.period} is not available yet.
+            </p>
+          </div>
+        }
+      >
+        <div aria-hidden="true" class="relative ml-7">
+          <div class="absolute inset-x-0 z-10 border-t border-forest/40" style={{ bottom: zero() }}>
+            <span class="absolute right-full -translate-y-1/2 pr-1.5 text-xs text-earth">0%</span>
+          </div>
+          <div class="grid h-40 gap-2 sm:h-48" style={{ "grid-template-columns": columns() }}>
+            <For each={props.rows}>
+              {(row) => (
+                <div class="relative">
+                  <Show when={row.value !== null ? { value: row.value } : undefined}>
+                    {(bar) => (
+                      <div
+                        class="absolute inset-x-0 mx-auto w-3/4 max-w-12"
+                        classList={{
+                          "rounded-t-md": bar().value >= 0,
+                          "rounded-b-md": bar().value < 0,
+                        }}
+                        style={{
+                          bottom: scale(Math.min(bar().value, 0) - minimum()),
+                          height: scale(Math.abs(bar().value)),
+                          "background-color":
+                            row.color ?? (bar().value < 0 ? "#a65049" : palette[0]),
+                        }}
+                      />
+                    )}
+                  </Show>
+                </div>
+              )}
+            </For>
+          </div>
         </div>
-        <div class="grid h-40 gap-2 sm:h-48" style={{ "grid-template-columns": columns() }}>
-          <For each={props.rows}>
-            {(row) => (
-              <div class="relative">
-                <div
-                  class="absolute inset-x-0 mx-auto w-3/4 max-w-12"
-                  classList={{
-                    "rounded-t-md": row.value >= 0,
-                    "rounded-b-md": row.value < 0,
-                  }}
-                  style={{
-                    bottom: scale(Math.min(row.value, 0) - minimum()),
-                    height: scale(Math.abs(row.value)),
-                    "background-color": row.color ?? (row.value < 0 ? "#a65049" : palette[0]),
-                  }}
-                />
-              </div>
-            )}
-          </For>
-        </div>
-      </div>
+      </Show>
       <dl
-        class="ml-7 mt-3 grid gap-2 text-center"
+        class="mt-3 grid gap-2 text-center"
+        classList={{ "ml-7": hasData() }}
         style={{ "grid-template-columns": columns() }}
       >
         <For each={props.rows}>
@@ -420,13 +446,19 @@ export function BenchmarkColumns(props: { rows: ChartBar[]; period: string }) {
             <div
               class="min-w-0 rounded-md px-0.5 py-1"
               classList={{
-                "bg-[#ccdfd1] ring-1 ring-inset ring-forest/15": row.value === highestReturn(),
+                "bg-[#ccdfd1] ring-1 ring-inset ring-forest/15": isHighest(row.value),
               }}
             >
               <dt class="wrap-anywhere text-xs font-medium text-earth">{row.label}</dt>
-              <dd class="wrap-anywhere text-xs font-semibold tabular-nums text-forest sm:text-sm">
+              <dd
+                class="wrap-anywhere text-xs font-semibold tabular-nums sm:text-sm"
+                classList={{
+                  "text-forest": row.value !== null,
+                  "text-earth": row.value === null,
+                }}
+              >
                 {row.display}
-                <Show when={row.value === highestReturn()}>
+                <Show when={isHighest(row.value)}>
                   <span class="sr-only"> Highest return</span>
                 </Show>
               </dd>

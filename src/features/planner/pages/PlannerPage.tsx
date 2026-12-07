@@ -4,6 +4,7 @@ import { useAuth } from "../../../context/authContext";
 import {
   benchmarkRows,
   benchmarkSymbols,
+  defaultBenchmarkIndex,
   referencePeriod,
   referencePortfolioId,
   type ScenarioReaders,
@@ -67,7 +68,7 @@ function PlannerScenario(props: {
   const [syncError, setSyncError] = createSignal<string | null>(null);
   const [edits, setEdits] = createSignal<ScenarioEdits>(initialStorage.edits);
   const [selectedBasket, selectBasket] = createSignal<string>();
-  const [benchmarkIndex, setBenchmarkIndex] = createSignal(9);
+  const [benchmarkIndex, setBenchmarkIndex] = createSignal(defaultBenchmarkIndex);
   const [editor, setEditor] = createSignal<PlannerEditorKind>();
   let editorTrigger: HTMLButtonElement | undefined;
   let mounted = true;
@@ -724,17 +725,22 @@ function PlannerScenario(props: {
                 <BenchmarkPeriodList selected={benchmarkIndex()} onSelect={setBenchmarkIndex} />
                 <BenchmarkColumns
                   period={benchmark().period}
-                  rows={benchmarkSymbols.map((symbol, index) => ({
-                    label: symbol,
-                    value: benchmark().returns[index],
-                    display: benchmarkPercent(benchmark().returns[index]),
-                    color:
-                      symbol === "BTC"
-                        ? cryptoColor
-                        : benchmark().returns[index] >= 0
-                          ? palette[index]
-                          : undefined,
-                  }))}
+                  rows={benchmarkSymbols.map((symbol, index) => {
+                    const value = benchmark().returns[index];
+                    return {
+                      label: symbol,
+                      value,
+                      display: benchmarkPercent(value),
+                      color:
+                        value === null
+                          ? undefined
+                          : symbol === "BTC"
+                            ? cryptoColor
+                            : value >= 0
+                              ? palette[index]
+                              : undefined,
+                    };
+                  })}
                 />
               </div>
             </div>
@@ -746,7 +752,9 @@ function PlannerScenario(props: {
             <h3 id="scenario-benchmark-table" class={subsectionHeadingClass}>
               Benchmark table
             </h3>
-            <p class="mt-1 text-sm text-earth">Annual and cumulative returns · 2021–Nov 2026</p>
+            <p class="mt-1 text-sm text-earth">
+              Annual, cumulative, and trailing returns · 2021–2026 YTD
+            </p>
           </header>
           <div
             class={`relative overflow-x-auto rounded-xl border border-forest/15 bg-white ${focusClass}`}
@@ -783,7 +791,11 @@ function PlannerScenario(props: {
                 <For each={benchmarkRows}>
                   {(row) => {
                     const isSummary = /^(Total|CAGR) /.test(row.period);
-                    const highestReturn = Math.max(...row.returns);
+                    const numericReturns = row.returns.filter(
+                      (value): value is number => value !== null,
+                    );
+                    const highestReturn =
+                      numericReturns.length > 0 ? Math.max(...numericReturns) : null;
                     return (
                       <tr
                         class="group"
@@ -800,25 +812,28 @@ function PlannerScenario(props: {
                           {row.period}
                         </th>
                         <For each={row.returns}>
-                          {(value, index) => (
-                            <td
-                              class="whitespace-nowrap border-forest/15 px-4 py-3 text-right border-b group-last:border-b-0"
-                              classList={{
-                                "bg-[#d4e8d9] font-bold": value === highestReturn,
-                                "group-hover:bg-sage": value !== highestReturn,
-                                "bg-sage/50 font-semibold":
-                                  index() === 0 && value !== highestReturn,
-                                "text-forest": value > 0,
-                                "text-[#991b1b]": value < 0,
-                                "text-earth": value === 0,
-                              }}
-                            >
-                              {benchmarkPercent(value)}
-                              <Show when={value === highestReturn}>
-                                <span class="sr-only"> Highest return</span>
-                              </Show>
-                            </td>
-                          )}
+                          {(value, index) => {
+                            const isHighest =
+                              value !== null && highestReturn !== null && value === highestReturn;
+                            return (
+                              <td
+                                class="whitespace-nowrap border-forest/15 px-4 py-3 text-right border-b group-last:border-b-0"
+                                classList={{
+                                  "bg-[#d4e8d9] font-bold": isHighest,
+                                  "group-hover:bg-sage": !isHighest,
+                                  "bg-sage/50 font-semibold": index() === 0 && !isHighest,
+                                  "text-forest": value !== null && value > 0,
+                                  "text-[#991b1b]": value !== null && value < 0,
+                                  "text-earth": value === null || value === 0,
+                                }}
+                              >
+                                {benchmarkPercent(value)}
+                                <Show when={isHighest}>
+                                  <span class="sr-only"> Highest return</span>
+                                </Show>
+                              </td>
+                            );
+                          }}
                         </For>
                       </tr>
                     );

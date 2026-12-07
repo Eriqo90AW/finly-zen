@@ -116,20 +116,35 @@ export const referenceReaders: ScenarioReaders = {
   }),
 };
 
+type BenchmarkReturn = number | null;
+
 export const benchmarkSymbols = ["Portfolio", "QQQ", "SPY", "IHSG", "BTC"] as const;
 export const benchmarkRows: ReadonlyArray<{
   period: string;
-  returns: readonly [number, number, number, number, number];
+  returns: readonly [
+    BenchmarkReturn,
+    BenchmarkReturn,
+    BenchmarkReturn,
+    BenchmarkReturn,
+    BenchmarkReturn,
+  ];
 }> = [
   { period: "2021", returns: [31.8, 30, 31.4, 10.1, 63] },
   { period: "2022", returns: [-7.1, -26.5, -10.8, 4.1, -61] },
-  { period: "Start 2021–end 2022", returns: [22.5, -4.4, 17.2, 14.6, -36.5] },
   { period: "2023", returns: [45.7, 53.4, 25, 6.2, 153] },
   { period: "2024", returns: [39.2, 32.7, 32, -2.7, 133.6] },
   { period: "2025", returns: [38, 23.9, 20.8, 22.1, -3.9] },
-  { period: "Total 2021–2025", returns: [242.8, 141.3, 133.7, 44.6, 260.9] },
-  { period: "CAGR 2021–2025", returns: [27.9, 19.3, 18.5, 7.7, 29.3] },
-  { period: "Jan–Nov 2026 only", returns: [17.9, 18.5, 19.4, -37.6, -25] },
-  { period: "Total 2021–Nov 2026", returns: [304, 185.9, 179, -9.8, 170.5] },
-  { period: "CAGR 2021–Nov 2026", returns: [26.6, 19.4, 18.9, -1.7, 18.3] },
+  { period: "2026 YTD", returns: [17.9, 18.5, 19.4, -37.6, -25] },
+  { period: "CAGR up to 2025", returns: [27.9, 19.3, 18.5, 7.7, 29.3] },
+  { period: "CAGR up to 2026 YTD", returns: [26.6, 19.4, 18.9, -1.7, 18.3] },
+  { period: "Total up to 2025", returns: [242.8, 141.3, 133.7, 44.6, 260.9] },
+  { period: "Total up to 2026 YTD", returns: [304, 185.9, 179, -9.8, 170.5] },
+  { period: "Last 6 months", returns: [null, null, null, null, null] },
+  { period: "Last 3 months", returns: [null, null, null, null, null] },
+  { period: "Last month", returns: [null, null, null, null, null] },
 ];
+
+export const defaultBenchmarkIndex = Math.max(
+  0,
+  benchmarkRows.findIndex((row) => row.period === "CAGR up to 2026 YTD"),
+);
