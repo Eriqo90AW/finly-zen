@@ -44,6 +44,8 @@ export interface DCFValuationCalculatorProps {
 
 
 export interface HeroCardProps {
+  fixedDailyRate: number;
+  onEditBudget: (trigger: HTMLButtonElement) => void;
   allTransactions: Transaction[];
   monthlyTransactions: Transaction[];
   loading: boolean;
@@ -59,7 +61,7 @@ export interface DailySpendChartProps {
   transactions: Transaction[];
   loading: boolean;
   dailyBudget: () => number;
-  setDailyBudget: (val: number) => void;
+  onEditBudget: (trigger: HTMLButtonElement) => void;
 }
 
 export interface CategoryCardProps {
@@ -71,7 +73,8 @@ export interface BudgetPacingChartProps {
   transactions: Transaction[];
   loading: boolean;
   dailyBudget: () => number;
-  setDailyBudget?: (val: number) => void;
+  periodBudget: number;
+  onEditBudget: (trigger: HTMLButtonElement) => void;
 }
 
 

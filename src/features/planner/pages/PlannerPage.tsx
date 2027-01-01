@@ -1,5 +1,6 @@
 import { A } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { useAuth } from "../../../context/authContext";
 import {
   benchmarkRows,
@@ -21,6 +22,7 @@ import {
   type Scenario,
   type ScenarioEdits,
 } from "../../../utils/planner";
+import { getEffectiveBill } from "../../../utils/plannerLedger";
 import AnnualReturnCard from "../components/AnnualReturnCard";
 import MonthlySurplusCard from "../components/MonthlySurplusCard";
 import {
@@ -46,6 +48,7 @@ import PlannerEditor, {
   getEditorLabel,
   type PlannerEditorKind,
 } from "../components/PlannerEditor";
+import YearlyPlanner from "../components/YearlyPlanner";
 import RecurringBillsSection from "../components/RecurringBillsSection";
 import { ledgerScenarioReaders } from "../data/plannerLedgerReaders";
 import { defaultPlannerScenarioSync, type PlannerScenarioSync } from "../data/plannerScenarioData";
@@ -75,7 +78,7 @@ function PlannerScenario(props: {
   let mutationSeq = 0;
   let lastSyncedAt = 0;
   let saveInFlight = false;
-  let pendingSave: ScenarioEdits | null = null;
+  let pendingSave: ScenarioEdits | null = initialStorage.pendingSync ? initialStorage.edits : null;
   const sync = () => props.scenarioSync ?? defaultPlannerScenarioSync;
 
   async function flushSaveToAccount() {
@@ -90,6 +93,7 @@ function PlannerScenario(props: {
         try {
           await sync().save(targetUserId, payload);
           if (!mounted || props.userId !== targetUserId) return;
+          if (pendingSave === null) setStorageError(!persistPlannerEdits(targetUserId, payload));
           setSyncError(null);
           lastSyncedAt = Date.now();
         } catch {
@@ -136,7 +140,7 @@ function PlannerScenario(props: {
   }
 
   onMount(() => {
-    void loadFromAccount(true);
+    retrySync();
 
     if (typeof window === "undefined" || typeof document === "undefined") return;
     const handleFocus = () => {
@@ -232,7 +236,7 @@ function PlannerScenario(props: {
   };
 
   function persistEdits(next: ScenarioEdits, requireStorage = false) {
-    if (persistPlannerEdits(props.userId, next)) {
+    if (persistPlannerEdits(props.userId, next, true)) {
       setEdits(next);
       setStorageError(false);
       mutationSeq++;
@@ -303,6 +307,24 @@ function PlannerScenario(props: {
       return bill.source === "ledger" ? bill.checked : !!bill.paidByPeriod?.[periodKey()];
     }
     return isReferencePeriod() ? bill.checked : !!bill.paidByPeriod?.[periodKey()];
+  };
+  const effectiveBill = (bill: RecurringBill) => getEffectiveBill(bill, periodKey(), billPaid(bill));
+  const toggleBillPause = (bill: RecurringBill) => {
+    const status = effectiveBill(bill).status;
+    if (status === "paid") return false;
+    const pausedByPeriod = { ...bill.pausedByPeriod };
+    if (status === "paused") delete pausedByPeriod[periodKey()];
+    else pausedByPeriod[periodKey()] = true;
+
+    if (bill.source === "ledger") {
+      return saveEditor({ cashFlow: { ledgerBillMeta: {
+        [bill.id]: { ...edits().cashFlow?.ledgerBillMeta?.[bill.id], pausedByPeriod },
+      } } });
+    }
+    const updated = (item: RecurringBill) => item.id === bill.id ? { ...item, pausedByPeriod } : item;
+    return saveEditor({ cashFlow: props.isLedgerCashFlow
+      ? { customBills: cash().bills.filter((item) => item.source === "custom").map(updated) }
+      : { bills: cash().bills.map(updated) } });
   };
   const setBillPaid = (bill: RecurringBill, checked: boolean) => {
     if (props.isLedgerCashFlow) {
@@ -404,17 +426,10 @@ function PlannerScenario(props: {
   };
 
   return (
-    <div class="mx-auto grid max-w-6xl gap-5 pb-16 font-outfit">
-      <header class="flex flex-wrap items-end justify-between gap-3 px-1">
-        <div>
-          <h1 class="font-cormorant text-5xl font-bold leading-none text-forest lg:text-6xl">
-            Planner
-          </h1>
-          <p class="mt-1 text-sm leading-snug text-earth">
-            Plan how to split your monthly cash between savings and investments.
-          </p>
-        </div>
-      </header>
+    <div class="grid min-w-0 gap-5 pb-16 font-outfit">
+      <p class="text-sm leading-snug text-earth">
+        Plan how to split your monthly cash between savings and investments.
+      </p>
 
       <Show when={storageError() && !editor()}>{storageWarning()}</Show>
       <Show when={!editor() && syncError()}>
@@ -513,6 +528,8 @@ function PlannerScenario(props: {
           period={props.period}
           isLedgerCashFlow={props.isLedgerCashFlow}
           billPaid={billPaid}
+          effectiveBill={effectiveBill}
+          onTogglePause={toggleBillPause}
           onTogglePaid={setBillPaid}
           onToggleCardEligible={toggleBillCardEligible}
           onSaveBill={saveInlineBill}
@@ -894,10 +911,7 @@ export function PlannerView(props: {
     <Show
       when={ready()}
       fallback={
-        <div class="mx-auto grid max-w-6xl gap-4 px-1 pt-2 font-outfit">
-          <h1 class="font-cormorant text-4xl font-bold leading-none text-forest lg:text-5xl">
-            Planner
-          </h1>
+        <div class="grid min-w-0 gap-4 pt-2 font-outfit">
           <Show
             when={errorSource()}
             fallback={
@@ -962,7 +976,32 @@ export function PlannerPage() {
   });
   return (
     <Show when={user()?.id} keyed>
-      {(userId) => <PlannerView userId={userId} readers={ledgerScenarioReaders} />}
+      {(userId) => <PlannerTabs userId={userId} />}
     </Show>
+  );
+}
+
+function PlannerTabs(props: { userId: string }) {
+  const [tab, setTab] = createSignal("monthly");
+  const [yearlyOpened, setYearlyOpened] = createSignal(false);
+  return (
+    <div class="w-full min-w-0 font-outfit">
+      <h1 class="mb-4 font-cormorant text-5xl font-bold leading-none text-forest lg:text-6xl">Planner</h1>
+      <Tabs value={tab()} onChange={value => {
+        setTab(value);
+        if (value === "yearly") setYearlyOpened(true);
+      }}>
+        <TabsList aria-label="Planner view" class="h-12">
+          <TabsTrigger value="monthly" class="min-h-10">Monthly</TabsTrigger>
+          <TabsTrigger value="yearly" class="min-h-10">Yearly</TabsTrigger>
+        </TabsList>
+        <TabsContent value="monthly" forceMount hidden={tab() !== "monthly"}>
+          <PlannerView userId={props.userId} readers={ledgerScenarioReaders} />
+        </TabsContent>
+        <TabsContent value="yearly" forceMount hidden={tab() !== "yearly"}>
+          <Show when={yearlyOpened()}><YearlyPlanner /></Show>
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }

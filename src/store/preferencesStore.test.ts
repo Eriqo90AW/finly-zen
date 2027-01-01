@@ -142,7 +142,7 @@ describe("preferencesStore", () => {
 
     // Multiple rapid edits merge into a single patch RPC after 250ms
     updateUserPreferences({
-      uiPrefs: { portfolioAssetsSort: { by: "gain" }, markets: { dcfPresets: { aapl: "aggressive" } } },
+      uiPrefs: { dailySpendTargetMode: "remaining-balance", portfolioAssetsSort: { by: "gain" }, markets: { dcfPresets: { aapl: "aggressive" } } },
     });
     updateUserPreferences({
       uiPrefs: { markets: { dcfPresets: { nvda: "conservative" } } },
@@ -163,6 +163,7 @@ describe("preferencesStore", () => {
         datePeriod: "25-25",
         monthlyLimit: 20_000_000,
         uiPrefs: {
+          dailySpendTargetMode: "remaining-balance",
           portfolioAssetsSort: { by: "gain" },
           markets: {
             dcfPresets: {

@@ -47,6 +47,7 @@ describe("preferencesValidation", () => {
       currencyView: "USD",
       activePortfolioId: "11111111-1111-4111-8111-111111111111",
       uiPrefs: {
+        dailySpendTargetMode: "fixed-budget",
         portfolioAssetsSort: { by: "gain", order: "asc" },
         quickPortfolio: {
           hideFxRate: true,
@@ -166,4 +167,18 @@ describe("preferencesValidation", () => {
       });
     }
   });
+});
+
+it("preserves a saved Rp9.1m limit and validates the daily target mode across cache and server", () => {
+  const legacy = parseUserPreferencesRow({ monthly_limit: "9100000", ui_prefs: {} });
+  expect(legacy.monthlyLimit).toBe(9_100_000);
+  expect(legacy.uiPrefs.dailySpendTargetMode).toBe("fixed-budget");
+  const saved = parseUserPreferencesRow({
+    monthly_limit: "9100000",
+    ui_prefs: { dailySpendTargetMode: "remaining-balance" },
+  });
+  expect(parseCachedUserPreferences(JSON.stringify(saved))?.uiPrefs.dailySpendTargetMode)
+    .toBe("remaining-balance");
+  expect(parseUserPreferencesRow({ ui_prefs: { dailySpendTargetMode: "invalid" } }).uiPrefs.dailySpendTargetMode)
+    .toBe("fixed-budget");
 });

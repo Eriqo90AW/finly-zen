@@ -1,9 +1,12 @@
 import { Show } from "solid-js";
+import { DailySpendTarget } from "./DailySpendTarget";
 import { formatRupiah } from "../../../utils/format";
 import type { HeroAccountStats } from "./heroCardHelpers";
 
 interface HeroAccountSlideProps {
   stats: HeroAccountStats;
+  fixedDailyRate: number;
+  onEditBudget: (trigger: HTMLButtonElement) => void;
   displayValue: number;
   showAllTime: boolean;
 }
@@ -28,24 +31,12 @@ export const HeroAccountSlide = (props: HeroAccountSlideProps) => {
             props.stats.dailySpendToZero !== null
           }
         >
-          <div
-            class="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-xl border border-forest/15 bg-sage/35 px-3.5 py-2.5 sm:block sm:w-fit sm:shrink-0 sm:rounded-2xl sm:bg-forest sm:px-4 sm:text-right sm:text-cream sm:shadow-sm"
-            title="Average daily spend over the remaining days of this period to bring All Accounts to Rp0"
-          >
-            <p class="text-[10px] font-bold uppercase tracking-wider text-forest/75 sm:inline sm:text-sage/85">
-              Daily Spend Target
-            </p>
-            <span class="col-start-2 row-span-2 row-start-1 whitespace-nowrap rounded-full bg-forest/10 px-2 py-1 font-outfit text-[11px] font-semibold text-forest tabular-nums sm:ml-2 sm:bg-white/15 sm:text-cream">
-              {props.stats.remainingDays} {props.stats.remainingDays === 1 ? "day" : "days"} left
-            </span>
-            <p class="wrap-anywhere col-start-1 row-start-2 font-outfit text-xl font-bold leading-tight text-forest tabular-nums sm:mt-1 sm:text-2xl sm:text-white">
-              {formatRupiah(props.stats.dailySpendToZero)}
-              <span class="whitespace-nowrap text-xs font-medium text-forest/75 sm:text-sage/80">
-                {" "}
-                /day
-              </span>
-            </p>
-          </div>
+          <DailySpendTarget
+            fixedRate={props.fixedDailyRate}
+            remainingRate={props.stats.dailySpendToZero ?? 0}
+            remainingDays={props.stats.remainingDays}
+            onEditBudget={props.onEditBudget}
+          />
         </Show>
       </div>
 

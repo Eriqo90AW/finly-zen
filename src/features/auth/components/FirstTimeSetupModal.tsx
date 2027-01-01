@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from "../../../config/defaults";
 import { createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { createDefaultUserData } from "../../../data/expenseData";
@@ -22,8 +23,8 @@ const AVAILABLE_CATEGORIES = [
 export const FirstTimeSetupModal = (props: FirstTimeSetupModalProps) => {
   const [initialBalance, setInitialBalance] = createSignal<number>(0);
   const [balanceInput, setBalanceInput] = createSignal<string>("");
-  const [monthlyLimit, setMonthlyLimit] = createSignal<number>(10000000);
-  const [limitInput, setLimitInput] = createSignal<string>(formatMoneyValue(10000000, "IDR"));
+  const [monthlyLimit, setMonthlyLimit] = createSignal<number>(DEFAULT_CONFIG.monthlyLimit);
+  const [limitInput, setLimitInput] = createSignal<string>(formatMoneyValue(DEFAULT_CONFIG.monthlyLimit, "IDR"));
   const [selectedCategories, setSelectedCategories] = createSignal<string[]>(
     AVAILABLE_CATEGORIES.map((c) => c.name),
   );
@@ -56,7 +57,7 @@ export const FirstTimeSetupModal = (props: FirstTimeSetupModalProps) => {
     try {
       const balance = skip ? 0 : initialBalance();
       const categories = skip ? undefined : selectedCategories();
-      const limit = skip ? 10000000 : monthlyLimit();
+      const limit = skip ? DEFAULT_CONFIG.monthlyLimit : monthlyLimit();
 
       await createDefaultUserData(props.userId, balance, categories);
 

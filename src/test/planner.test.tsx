@@ -32,14 +32,21 @@ vi.mock("../context/authContext", () => ({
   }),
 }));
 
+type RecurringRpcArgs = { p_rows: { id: string }[]; p_name: string | null };
 const plannerDb = vi.hoisted(() => ({
+  recurringEdit: undefined as ((args: RecurringRpcArgs) => {
+    data: number | null; error: { message: string } | null;
+  }) | undefined,
   scenarios: new Map<string, unknown>(),
   failLoad: false,
   failSave: false,
 }));
 vi.mock("../lib/supabase", () => ({
   supabase: {
-    rpc: vi.fn(async (fn: string, args: { p_edits?: unknown }) => {
+    rpc: vi.fn(async (fn: string, args: { p_edits?: unknown } & Partial<RecurringRpcArgs>) => {
+      if (fn === "edit_planner_recurring_transactions" && args.p_rows && args.p_name !== undefined) {
+        return plannerDb.recurringEdit?.({ p_rows: args.p_rows, p_name: args.p_name });
+      }
       if (fn === "initialize_planner_scenario") {
         if (plannerDb.failLoad) return { data: null, error: new Error("Sync offline") };
         const uid = auth.user()?.id;
@@ -216,6 +223,7 @@ beforeEach(() => {
   plannerDb.scenarios.clear();
   plannerDb.failLoad = false;
   plannerDb.failSave = false;
+  plannerDb.recurringEdit = undefined;
   setState("ui", {
     currentMonth: new Date(2026, 11, 1).toISOString(),
     datePeriod: "21-20",
@@ -524,6 +532,8 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
 
   // Add a custom manual bill inline via Add bill (no note input)
   fireEvent.click(billsSection.getByRole("button", { name: "Add bill" }));
+  const manualOption = billsSection.queryByRole("button", { name: "Manual bill" });
+  if (manualOption) fireEvent.click(manualOption);
   expect(table.queryByLabelText("Note (optional)")).toBeNull();
   fireEvent.input(table.getByLabelText("Bill name"), { target: { value: "Parking Pass" } });
   const amountInput = table.getByLabelText("Amount (Rp)");
@@ -712,6 +722,8 @@ it("validates numeric bounds, custom bill fields, and preserves drafts on storag
   // Add a custom bill inline in the checklist table then test validation & Cancel
   const billsSection = within(screen.getByRole("region", { name: "Recurring bills" }));
   fireEvent.click(billsSection.getByRole("button", { name: "Add bill" }));
+  const manualOption = billsSection.queryByRole("button", { name: "Manual bill" });
+  if (manualOption) fireEvent.click(manualOption);
   const table = within(billsSection.getByRole("table"));
   const name = table.getByLabelText("Bill name");
   fireEvent.input(name, { target: { value: "   " } });
@@ -988,4 +1000,127 @@ it("displays the updated historical benchmark periods, defaults to CAGR up to 20
     if (!row) throw new Error(`Missing benchmark row for ${period}`);
     expect(within(row).getAllByText("N/A")).toHaveLength(5);
   }
+});
+
+it("pauses ledger and manual bills for exact dates, survives a failed sync and reload, and resumes", async () => {
+  const previous: Transaction = {
+    id: "previous-bill", name: "Phone Plan", amount: 500_000, category: "Bills",
+    date: "2026-11-10T12:00:00", type: "expense", note: "", isRecurring: true,
+  };
+  vi.mocked(expenseData.getTransactions).mockResolvedValue([previous]);
+  const manual = { id: "manual", label: "Parking", amount: 500_000, note: "", checked: false, cardEligible: true };
+  plannerDb.scenarios.set("test-user", { cashFlow: { customBills: [manual] } });
+  renderRoute();
+  await screen.findByRole("region", { name: "Recurring bills" });
+  const bills = () => within(screen.getByRole("region", { name: "Recurring bills" }));
+  const row = (name: string) => within(bills().getByRole("row", { name: new RegExp(name) }));
+  fireEvent.click(bills().getByText("Bill checklist"));
+  await waitFor(() => expect(row("Parking").getByText("Unpaid")).toBeVisible());
+  expect(bills().getByText("0 of 2 paid")).toBeVisible();
+  plannerDb.failSave = true;
+  fireEvent.click(row("Phone Plan").getByRole("button", { name: "Pause this period" }));
+  expect(row("Phone Plan").getByText("Paid · Paused")).toBeVisible();
+  expect(row("Phone Plan").getByText("Rp0")).toBeVisible();
+  expect(row("Phone Plan").getByText("10 Nov 2026")).toBeVisible();
+  expect(bills().getByText("1 of 2 paid")).toBeVisible();
+  expect(bills().getAllByText("Rp500.000")).toHaveLength(3);
+  fireEvent.click(row("Parking").getByRole("button", { name: "Pause this period" }));
+  expect(bills().getByText("2 of 2 paid")).toBeVisible();
+  await screen.findByText(/Changes are saved on this device/);
+  cleanup();
+  plannerDb.failSave = false;
+  renderRoute();
+  await waitFor(() => expect(row("Parking").getByText("Paid · Paused")).toBeVisible());
+  await waitFor(() => expect(bills().getByText("2 of 2 paid")).toBeVisible());
+  setState("ui", "datePeriod", "1-30");
+  expect(bills().getByText("0 of 2 paid")).toBeVisible();
+  setState("ui", "datePeriod", "21-20");
+  fireEvent.click(row("Parking").getByRole("button", { name: "Resume" }));
+  expect(row("Parking").getByText("Rp500.000")).toBeVisible();
+  expect(bills().getByText("1 of 2 paid")).toBeVisible();
+  expect(vi.mocked(expenseData.getTransactions)).toHaveBeenCalledTimes(1);
+});
+
+it("reconciles yearly actuals with the table and keeps the monthly checklist on tab switches", async () => {
+  renderRoute();
+  const monthly = within(await screen.findByRole("region", { name: "Recurring bills" }));
+  fireEvent.click(monthly.getByText("Bill checklist"));
+  fireEvent.click(screen.getByRole("tab", { name: "Yearly" }));
+  const yearly = within(screen.getByRole("tabpanel", { name: "Yearly" }));
+  fireEvent.change(yearly.getByRole("combobox", { name: "Breakdown" }), { target: { value: "25-25" } });
+  expect(yearly.getByText("26 Dec 2025 – 25 Dec 2026")).toBeVisible();
+  const table = within(yearly.getByRole("table"));
+  expect(table.getAllByRole("row")).toHaveLength(14);
+  const total = within(table.getByRole("row", { name: /Annual total/ }));
+  expect(total.getByText("Rp14.000.000")).toBeVisible();
+  const allExpenses = sampleLedgerTransactions
+    .filter(tx => tx.type === "expense" && !(tx.category === "Debt" && tx.isRecurring))
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  expect(total.getByText(`Rp${allExpenses.toLocaleString("id-ID")}`)).toBeVisible();
+  expect(yearly.getByText("Income versus expenses")).toBeVisible();
+  expect(yearly.getByText("Net savings trend")).toBeVisible();
+  fireEvent.click(screen.getByRole("tab", { name: "Monthly" }));
+  expect(monthly.getByText("21 Nov 2026 – 20 Dec 2026")).toBeVisible();
+  expect(monthly.getByRole("table")).toBeVisible();
+  expect(state.ui.datePeriod).toBe("21-20");
+});
+
+it("reviews exact and similar expenses, cancels, then retries and removes the recurring bill", async () => {
+  const makeRow = (index: number, name: string): Transaction => ({
+    id: `10000000-0000-4000-8000-00000000000${index}`, name,
+    amount: 50_000 * index, type: "expense", date: "2026-12-01T08:00:00Z",
+    category: "Subscriptions", note: "Keep note", accountName: index === 2 ? "Cash" : "Bank",
+    accountId: "10000000-0000-4000-8000-000000000010", categoryId: "10000000-0000-4000-8000-000000000011", isRecurring: false,
+  });
+  const original = [makeRow(1, "NETFLIX"), makeRow(2, " netflix "), makeRow(3, "Netflix Premium"), makeRow(4, "Netflix Subscription")];
+  let ledger = original;
+  let fail = true;
+  vi.mocked(expenseData.getTransactions).mockImplementation(async () => ledger);
+  const edit = vi.fn((args: RecurringRpcArgs) => {
+    if (fail) return { data: null, error: { message: "Couldn’t save this selection" } };
+    const ids = new Set(args.p_rows.map(row => row.id));
+    ledger = ledger.map(row => ids.has(row.id)
+      ? { ...row, name: args.p_name ?? row.name, isRecurring: args.p_name !== null }
+      : row);
+    return { data: ids.size, error: null };
+  });
+  plannerDb.recurringEdit = edit;
+  renderRoute();
+  const bills = within(await screen.findByRole("region", { name: "Recurring bills" }));
+  const open = () => {
+    fireEvent.click(bills.getByRole("button", { name: "Add bill" }));
+    fireEvent.click(bills.getByRole("button", { name: "From transactions" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Add bill from transactions" }));
+    fireEvent.input(dialog.getByLabelText("Bill name"), { target: { value: "Netflix" } });
+    return dialog;
+  };
+  const first = open();
+  expect(first.getByRole("checkbox", { name: /NETFLIX.*Bank/ })).toBeChecked();
+  expect(first.getByRole("checkbox", { name: /netflix.*Cash/ })).toBeChecked();
+  expect(first.getByRole("checkbox", { name: /Netflix Premium/ })).not.toBeChecked();
+  expect(first.getByRole("checkbox", { name: /Netflix Subscription/ })).not.toBeChecked();
+  fireEvent.click(first.getByRole("button", { name: "Cancel" }));
+  expect(edit).not.toHaveBeenCalled();
+  const review = open();
+  fireEvent.click(review.getByRole("checkbox", { name: /netflix.*Cash/ }));
+  fireEvent.click(review.getByRole("checkbox", { name: /Netflix Premium/ }));
+  fireEvent.click(review.getByRole("button", { name: "Save recurring bill" }));
+  expect(await review.findByRole("alert")).toHaveTextContent("Couldn’t save this selection");
+  expect(ledger).toEqual(original);
+  fail = false;
+  fireEvent.click(review.getByRole("button", { name: "Save recurring bill" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(ledger).toEqual(original.map((row, i) => i === 0 || i === 2
+    ? { ...row, name: "Netflix", isRecurring: true } : row));
+  fireEvent.click(bills.getByText("Bill checklist"));
+  const row = within(bills.getByRole("row", { name: /Netflix/ }));
+  expect(row.getByText("Paid")).toBeVisible();
+  expect(row.queryByRole("button", { name: "Pause this period" })).toBeNull();
+  fireEvent.click(row.getByRole("button", { name: "Remove recurring bill" }));
+  const removal = within(screen.getByRole("dialog", { name: "Remove recurring bill" }));
+  expect(removal.getByText(/2 matching recurring transactions/)).toBeVisible();
+  fireEvent.click(removal.getByRole("button", { name: "Remove recurring bill" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(ledger).toEqual(original.map((row, i) => i === 0 || i === 2 ? { ...row, name: "Netflix" } : row));
+  expect(bills.queryByRole("rowheader", { name: "Netflix" })).toBeNull();
 });

@@ -7,6 +7,8 @@ const MoneyLineSchema = z.object({
   amount: z.number(),
 });
 
+const PeriodPauseSchema = z.record(z.string().regex(/^\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2}$/), z.boolean());
+
 const RecurringBillSchema = z.object({
   id: z.string(),
   label: z.string(),
@@ -14,6 +16,7 @@ const RecurringBillSchema = z.object({
   note: z.string(),
   cardEligible: z.boolean(),
   checked: z.boolean(),
+  pausedByPeriod: PeriodPauseSchema.optional(),
   paidByPeriod: z.record(z.string(), z.boolean()).optional(),
   lastPaid: z.string().nullable().optional(),
   nextPayment: z.string().nullable().optional(),
@@ -21,6 +24,7 @@ const RecurringBillSchema = z.object({
 });
 
 const LedgerBillMetaSchema = z.object({
+  pausedByPeriod: PeriodPauseSchema.optional(),
   cardEligible: z.boolean().optional(),
   nextPayment: z.string().nullable().optional(),
   note: z.string().optional(),
@@ -69,6 +73,7 @@ export const ScenarioEditsSchema = z.object({
 
 const ScenarioEditsPayloadSchema = z.object({
   version: z.literal(1),
+  pendingSync: z.boolean().optional(),
   edits: ScenarioEditsSchema,
 });
 
@@ -102,7 +107,7 @@ export function persistBillChecklistOpen(userId: string, open: boolean): void {
   }
 }
 
-export function readPlannerEdits(userId: string): { edits: ScenarioEdits; storageError: boolean } {
+export function readPlannerEdits(userId: string): { edits: ScenarioEdits; storageError: boolean; pendingSync?: boolean } {
   const storageKey = getPlannerStorageKey(userId);
   const legacyStorageKey = getLegacyStorageKey(userId);
   try {
@@ -123,18 +128,18 @@ export function readPlannerEdits(userId: string): { edits: ScenarioEdits; storag
         storageError = true;
       }
     }
-    return { edits: result.data.edits, storageError };
+    return { edits: result.data.edits, storageError, pendingSync: result.data.pendingSync };
   } catch {
     return { edits: {}, storageError: false };
   }
 }
 
-export function persistPlannerEdits(userId: string, next: ScenarioEdits): boolean {
+export function persistPlannerEdits(userId: string, next: ScenarioEdits, pendingSync = false): boolean {
   const storageKey = getPlannerStorageKey(userId);
   const legacyStorageKey = getLegacyStorageKey(userId);
   try {
-    if (next.cashFlow || next.portfolio) {
-      localStorage.setItem(storageKey, JSON.stringify({ version: 1, edits: next }));
+    if (next.cashFlow || next.portfolio || pendingSync) {
+      localStorage.setItem(storageKey, JSON.stringify({ version: 1, edits: next, pendingSync: pendingSync || undefined }));
     } else {
       localStorage.removeItem(legacyStorageKey);
       localStorage.removeItem(storageKey);

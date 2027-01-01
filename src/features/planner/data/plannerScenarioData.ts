@@ -21,7 +21,9 @@ export const defaultPlannerScenarioSync: PlannerScenarioSync = {
       .single();
     if (error) throw error;
 
-    return parseScenarioEdits(data?.edits) ?? {};
+    const edits = parseScenarioEdits(data?.edits);
+    if (!edits) throw new Error("Invalid synced Planner scenario.");
+    return edits;
   },
 
   async save(userId: string, edits: ScenarioEdits): Promise<void> {

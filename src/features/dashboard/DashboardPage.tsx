@@ -1,4 +1,4 @@
-import { createSignal, createMemo } from "solid-js";
+import { createSignal, createMemo, onCleanup, Show } from "solid-js";
 import { RecentTransactions } from "../transactions";
 import { ActivityCalendar } from "./components/ActivityCalendar";
 import { ExpenseCategoryCard } from "./components/ExpenseCategoryCard";
@@ -8,25 +8,45 @@ import { HeroCard } from "./components/HeroCard";
 import { GardenWins } from "./components/GardenWins";
 import { TopExpensesAndTargetsCard } from "./components/TopExpensesCard";
 import { BudgetPacingChart } from "./components/BudgetPacingChart";
-import { state } from "../../store";
+import { state, setMonthlyLimit } from "../../store";
+import { flushPendingPreferences, preferencesState } from "../../store/preferencesStore";
+import { EditDailyBudgetModal } from "./components/EditDailyBudgetModal";
 import {
   transactions,
   isTransactionsLoading,
 } from "../../store/transactionStore";
-import { getDateRange, isDateInRange } from "../../utils/date";
-import { DEFAULT_CONFIG } from "../../config/defaults";
+import { countCalendarDays, getDateRange, isDateInRange } from "../../utils/date";
 import { isTransferTransaction } from "../../utils/transferUtils";
 
 export const DashboardPage = () => {
-  const [dailyBudget, setDailyBudget] = createSignal(DEFAULT_CONFIG.dailyBudget);
+  const period = createMemo(() => getDateRange(state.ui.currentMonth, state.ui.datePeriod));
+  const periodDays = () => countCalendarDays(period().start, period().end);
+  const dailyBudget = () => state.settings.monthlyLimit / periodDays();
+  const [budgetTrigger, setBudgetTrigger] = createSignal<HTMLButtonElement>();
+  const [budgetFeedback, setBudgetFeedback] = createSignal("");
+  let budgetFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+  onCleanup(() => clearTimeout(budgetFeedbackTimer));
+
+  function editBudget(trigger: HTMLButtonElement) {
+    clearTimeout(budgetFeedbackTimer);
+    setBudgetFeedback("");
+    setBudgetTrigger(trigger);
+  }
+
+  async function saveBudget(amount: number): Promise<boolean> {
+    setMonthlyLimit(amount);
+    await flushPendingPreferences();
+    if (preferencesState.error) return false;
+    setBudgetFeedback("Period budget saved.");
+    budgetFeedbackTimer = setTimeout(() => setBudgetFeedback(""), 4000);
+    return true;
+  }
 
   // Filtered transactions for the selected period (excludes internal transfers)
   const monthlyTransactions = createMemo(() => {
     const data = transactions() || [];
-    const { start, end } = getDateRange(
-      state.ui.currentMonth,
-      state.ui.datePeriod,
-    );
+    const { start, end } = period();
 
     return data.filter((t) => {
       const inDate = isDateInRange(t.date, start, end);
@@ -51,10 +71,31 @@ export const DashboardPage = () => {
 
   return (
     <div class="space-y-6 sm:space-y-8 animate-fade-in-up overflow-x-clip w-full max-w-full">
+      <p role="status" class={budgetFeedback()
+        ? "pointer-events-none fixed right-4 top-24 z-40 rounded-xl border border-forest/15 bg-white px-4 py-2 text-sm font-semibold text-forest shadow-sm"
+        : "sr-only"}>
+        {budgetFeedback()}
+      </p>
+      <Show when={budgetTrigger()} keyed>
+        {trigger => (
+          <EditDailyBudgetModal
+            currentBudget={state.settings.monthlyLimit}
+            periodDays={periodDays()}
+            onSave={saveBudget}
+            onClose={() => {
+              setBudgetTrigger(undefined);
+              trigger.focus();
+            }}
+          />
+        )}
+      </Show>
+
       <div class="bento-grid w-full">
         <div class="col-span-1 sm:col-span-2 lg:col-span-12 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
           <div class="col-span-1 lg:col-span-8 min-w-0 flex flex-col">
             <HeroCard
+              fixedDailyRate={dailyBudget()}
+              onEditBudget={editBudget}
               allTransactions={transactions() || []}
               monthlyTransactions={monthlyTransactions()}
               loading={isTransactionsLoading()}
@@ -65,7 +106,7 @@ export const DashboardPage = () => {
               transactions={allFilteredTransactions()}
               loading={isTransactionsLoading()}
               dailyBudget={dailyBudget}
-              setDailyBudget={setDailyBudget}
+              onEditBudget={editBudget}
             />
           </div>
         </div>
@@ -95,10 +136,11 @@ export const DashboardPage = () => {
         <div class="col-span-1 sm:col-span-2 lg:col-span-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 lg:gap-6">
           <div class="col-span-1 sm:col-span-2 lg:col-span-6 min-w-0 min-h-[300px] lg:h-[500px]">
             <BudgetPacingChart
+              periodBudget={state.settings.monthlyLimit}
               transactions={monthlyTransactions()}
               loading={isTransactionsLoading()}
               dailyBudget={dailyBudget}
-              setDailyBudget={setDailyBudget}
+              onEditBudget={editBudget}
             />
           </div>
           <div class="col-span-1 sm:col-span-1 lg:col-span-3 min-w-0 lg:h-[500px]">

@@ -1,4 +1,5 @@
 import { getDateRange } from "../../../utils/date";
+import { isSpendingTransfer } from "../../../utils/transferUtils";
 import type { DatePeriod, Transaction } from "../../../types";
 
 export interface BudgetPacingPoint {
@@ -19,7 +20,7 @@ export const buildBudgetPacingData = (
   transactions: Transaction[],
   currentMonth: string,
   datePeriod: DatePeriod,
-  dailyBudgetVal: number,
+  periodBudget: number,
 ): BudgetPacingPoint[] => {
   const { start, end } = getDateRange(currentMonth, datePeriod);
 
@@ -52,7 +53,7 @@ export const buildBudgetPacingData = (
       });
 
       const dailyExpense = dayTransactions.reduce((acc, t) => {
-        if (t.type === "expense" && t.category?.toLowerCase() !== "transfer") {
+        if (t.type === "expense" && !isSpendingTransfer(t)) {
           return acc + t.amount;
         }
         return acc;
@@ -68,7 +69,7 @@ export const buildBudgetPacingData = (
         month: "long",
         year: "numeric",
       }),
-      target: (index + 1) * dailyBudgetVal,
+      target: index === days.length - 1 ? periodBudget : periodBudget * (index + 1) / days.length,
       actual: isFuture ? null : cumulativeActual,
       isFuture,
     };

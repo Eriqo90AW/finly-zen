@@ -38,7 +38,10 @@ export interface MarketsPrefs {
   dcfPresets: Record<string, DcfPresetKey>;
 }
 
+export type DailySpendTargetMode = "fixed-budget" | "remaining-balance";
+
 export interface UiPreferences {
+  dailySpendTargetMode: DailySpendTargetMode;
   portfolioAssetsSort: PortfolioAssetsSortPref;
   quickPortfolio: QuickPortfolioPrefs;
   markets: MarketsPrefs;
@@ -46,6 +49,7 @@ export interface UiPreferences {
 }
 
 export interface UiPreferencesPatch {
+  dailySpendTargetMode?: DailySpendTargetMode;
   portfolioAssetsSort?: Partial<PortfolioAssetsSortPref>;
   quickPortfolio?: Partial<QuickPortfolioPrefs>;
   markets?: {

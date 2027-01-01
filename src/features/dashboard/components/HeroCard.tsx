@@ -113,11 +113,15 @@ export const HeroCard = (props: HeroCardProps) => {
   let touchStartY = 0;
 
   const handleTouchStart = (e: TouchEvent) => {
+    if (e.target instanceof Element && e.target.closest("[data-spend-target]")) return;
+    if (e.touches.length === 0) return;
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
   };
 
   const handleTouchEnd = (e: TouchEvent) => {
+    if (e.target instanceof Element && e.target.closest("[data-spend-target]")) return;
+    if (e.changedTouches.length === 0) return;
     const deltaX = e.changedTouches[0].clientX - touchStartX;
     const deltaY = e.changedTouches[0].clientY - touchStartY;
     if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
@@ -225,6 +229,8 @@ export const HeroCard = (props: HeroCardProps) => {
             {(stats, index) => (
               <HeroAccountSlide
                 stats={stats}
+                fixedDailyRate={props.fixedDailyRate}
+                onEditBudget={props.onEditBudget}
                 displayValue={index() === activeIndex() ? displayTotal() : stats.net}
                 showAllTime={state.ui.showAllTime}
               />

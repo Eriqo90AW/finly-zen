@@ -37,6 +37,7 @@ export const DatePeriodSchema = z.enum(["1-30", "21-20", "25-25"]);
 export const CurrencyViewSchema = z.enum(["IDR", "USD"]);
 
 export const DEFAULT_UI_PREFERENCES: UiPreferences = {
+  dailySpendTargetMode: "fixed-budget",
   portfolioAssetsSort: {
     by: "value",
     order: "desc",
@@ -63,6 +64,7 @@ export function createDefaultUserPreferences(): UserPreferences {
     currencyView: "IDR",
     activePortfolioId: null,
     uiPrefs: {
+      dailySpendTargetMode: DEFAULT_UI_PREFERENCES.dailySpendTargetMode,
       portfolioAssetsSort: { ...DEFAULT_UI_PREFERENCES.portfolioAssetsSort },
       quickPortfolio: { ...DEFAULT_UI_PREFERENCES.quickPortfolio },
       markets: {
@@ -93,6 +95,7 @@ function sanitizeDcfPresets(
 
 export const UiPreferencesSchema = z
   .object({
+    dailySpendTargetMode: z.enum(["fixed-budget", "remaining-balance"]).catch("fixed-budget").optional(),
     portfolioAssetsSort: z
       .object({
         by: PortfolioAssetSortKeySchema.catch("value").optional(),
@@ -119,6 +122,7 @@ export const UiPreferencesSchema = z
   .transform((parsed): UiPreferences => {
     const defaults = DEFAULT_UI_PREFERENCES;
     return {
+      dailySpendTargetMode: parsed.dailySpendTargetMode ?? defaults.dailySpendTargetMode,
       portfolioAssetsSort: {
         by: parsed.portfolioAssetsSort?.by ?? defaults.portfolioAssetsSort.by,
         order:
@@ -224,6 +228,7 @@ export function mergeUiPreferences(
 ): UiPreferences {
   if (!patch) return base;
   return {
+    dailySpendTargetMode: patch.dailySpendTargetMode ?? base.dailySpendTargetMode,
     portfolioAssetsSort: {
       ...base.portfolioAssetsSort,
       ...patch.portfolioAssetsSort,
@@ -254,6 +259,9 @@ export function mergeUiPreferencesPatch(
   if (!a) return b;
   if (!b) return a;
   return {
+    ...((b.dailySpendTargetMode ?? a.dailySpendTargetMode) && {
+      dailySpendTargetMode: b.dailySpendTargetMode ?? a.dailySpendTargetMode,
+    }),
     ...(a.portfolioAssetsSort || b.portfolioAssetsSort
       ? {
           portfolioAssetsSort: {

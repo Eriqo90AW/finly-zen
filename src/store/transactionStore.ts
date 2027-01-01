@@ -11,6 +11,7 @@ import {
   updateTransaction,
   mapTransactionDetail,
 } from "../data/expenseData";
+import { saveRecurringTransactions } from "../data/expenseTransactionsData";
 import {
   INITIAL_DRAWER_STATE,
   sortTransactions,
@@ -195,17 +196,41 @@ export async function initializeTransactions(force = false): Promise<void> {
   return run;
 }
 
-export async function refreshTransactions(): Promise<void> {
+let refreshVersion = 0;
+
+export async function refreshTransactions(): Promise<boolean> {
+  const version = ++refreshVersion;
   try {
     const data = await getTransactions();
+    if (version !== refreshVersion) return false;
     setConfirmedTransactions(data);
     setError(null);
+    return true;
   } catch (err) {
+    if (version !== refreshVersion) return false;
     setError(
       err instanceof Error ? err.message : "Failed to refresh transactions",
     );
     console.error("Failed to refresh transactions in background:", err);
+    return false;
   }
+}
+
+export async function updateRecurringTransactions(
+  userId: string,
+  rows: readonly Transaction[],
+  name: string | null,
+) {
+  let failure: string | undefined;
+  try {
+    if (rows.some(row => isTransactionPending(row.id))) {
+      throw new Error("Wait for pending transaction edits, then review your selection.");
+    }
+    await saveRecurringTransactions(userId, rows, name);
+  } catch (error) {
+    failure = error instanceof Error ? error.message : "Couldn’t save recurring transactions.";
+  }
+  return { failure, refreshed: await refreshTransactions() };
 }
 
 // Global Listener for external/AI/delete changes
@@ -327,6 +352,7 @@ export async function updateTransactionOptimistically(
 
 // Reset store state (used for testing and user logout)
 export function resetTransactionStore() {
+  refreshVersion++;
   inFlightInit = null;
   batch(() => {
     setConfirmedTransactions([]);

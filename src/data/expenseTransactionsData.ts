@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { supabase } from "../lib/supabase";
 import { resolveUserId } from "../lib/userSession";
 import { mapTransactionDetail } from "./expenseMappers";
@@ -193,5 +194,48 @@ export async function deleteTransaction(id: string): Promise<void> {
     const errorMessage = e instanceof Error ? e.message : JSON.stringify(e);
     console.error("Failed to delete transaction:", e);
     throw new Error(`Failed to delete transaction: ${errorMessage}`);
+  }
+}
+
+const recurringRowSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  amount: z.number(),
+  account_id: z.uuid(),
+  category_id: z.uuid(),
+  category: z.string(),
+  created_at: z.iso.datetime({ offset: true }),
+  is_recurring: z.boolean(),
+});
+
+export async function saveRecurringTransactions(
+  userId: string,
+  rows: readonly Transaction[],
+  name: string | null,
+): Promise<void> {
+  const input = z.array(recurringRowSchema).min(1).safeParse(rows.map(row => ({
+    id: row.id,
+    name: row.name,
+    amount: row.amount,
+    account_id: row.accountId,
+    category_id: row.categoryId,
+    category: row.category,
+    created_at: row.date,
+    is_recurring: Boolean(row.isRecurring),
+  })));
+  const label = z.string().trim().min(1).max(80).nullable().safeParse(name);
+  if (!input.success || !label.success || new Set(rows.map(row => row.id)).size !== rows.length) {
+    throw new Error("Review the transaction details before saving.");
+  }
+
+  const { data, error } = await supabase.rpc("edit_planner_recurring_transactions", {
+    p_user_id: userId,
+    p_rows: input.data,
+    p_name: label.data,
+  });
+  if (error) throw new Error(error.message);
+  const count = z.number().int().safeParse(data);
+  if (!count.success || count.data !== rows.length) {
+    throw new Error("Couldn’t confirm the transaction changes.");
   }
 }

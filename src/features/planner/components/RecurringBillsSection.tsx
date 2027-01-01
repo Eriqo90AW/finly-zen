@@ -5,7 +5,9 @@ import {
   resolveNextPaymentDate,
   type RecurringBill,
 } from "../../../utils/planner";
+import type { getEffectiveBill } from "../../../utils/plannerLedger";
 import { persistBillChecklistOpen, readBillChecklistOpen } from "../model/plannerStorage";
+import RecurringMatchDialog from "./RecurringMatchDialog";
 import { editorFocus } from "./EditorFields";
 import {
   currency,
@@ -21,6 +23,8 @@ export interface RecurringBillsSectionProps {
   period: { start: string; end: string };
   isLedgerCashFlow: boolean;
   billPaid: (bill: RecurringBill) => boolean;
+  effectiveBill: (bill: RecurringBill) => ReturnType<typeof getEffectiveBill>;
+  onTogglePause: (bill: RecurringBill) => boolean;
   onTogglePaid: (bill: RecurringBill, checked: boolean) => boolean;
   onToggleCardEligible: (bill: RecurringBill, cardEligible: boolean) => boolean;
   onSaveBill: (
@@ -105,9 +109,20 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
     persistBillChecklistOpen(props.userId, open);
   }
 
+  const [choosingAdd, setChoosingAdd] = createSignal(false);
+  const [review, setReview] = createSignal<{ removeName?: string }>();
+  let reviewTrigger: HTMLButtonElement | undefined;
+
+  function closeReview() {
+    setReview(undefined);
+    if (reviewTrigger?.isConnected) reviewTrigger.focus();
+    else focusId("add-recurring-bill");
+    reviewTrigger = undefined;
+  }
+
   const billColumns = {
     name: { label: "Bill", descending: false, value: (bill: RecurringBill) => bill.label },
-    amount: { label: "Amount", descending: true, value: (bill: RecurringBill) => bill.amount },
+    amount: { label: "Amount", descending: true, value: (bill: RecurringBill) => props.effectiveBill(bill).amount },
     lastPaid: {
       label: "Last paid",
       descending: true,
@@ -127,7 +142,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
     status: {
       label: "Paid this period",
       descending: false,
-      value: (bill: RecurringBill) => Number(props.billPaid(bill)),
+      value: (bill: RecurringBill) => Number(props.effectiveBill(bill).status !== "unpaid"),
     },
   };
   type BillColumn = keyof typeof billColumns;
@@ -161,13 +176,13 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       .map((bill) => bill.id);
   });
 
-  const paidBills = () => props.bills.filter((bill) => props.billPaid(bill)).length;
+  const paidBills = () => props.bills.filter((bill) => props.effectiveBill(bill).status !== "unpaid").length;
   const billTotals = createMemo(() => {
     let eligible = 0;
     let ineligible = 0;
     for (const bill of props.bills) {
-      if (bill.cardEligible) eligible += bill.amount;
-      else ineligible += bill.amount;
+      if (bill.cardEligible) eligible += props.effectiveBill(bill).amount;
+      else ineligible += props.effectiveBill(bill).amount;
     }
     return { eligible, ineligible, total: eligible + ineligible };
   });
@@ -568,14 +583,30 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
           type="button"
           class={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-lg border border-forest/20 bg-white px-3.5 py-2 text-sm font-semibold text-forest hover:bg-sage disabled:cursor-default disabled:opacity-50 ${focusClass}`}
           disabled={!!editing()}
-          onClick={startAdd}
+          aria-expanded={props.isLedgerCashFlow ? choosingAdd() : undefined}
+          onClick={() => props.isLedgerCashFlow ? setChoosingAdd(open => !open) : startAdd()}
         >
           <span aria-hidden="true" class="material-icons !text-base">
             add
           </span>
           Add bill
         </button>
+        <Show when={choosingAdd()}>
+          <div class="flex w-full flex-wrap justify-end gap-2">
+            <button type="button" class={inlineButton} onClick={() => {
+              setChoosingAdd(false);
+              setReview({});
+            }}>From transactions</button>
+            <button type="button" class={inlineButton} onClick={() => {
+              setChoosingAdd(false);
+              startAdd();
+            }}>Manual bill</button>
+          </div>
+        </Show>
       </header>
+      <Show when={review()} keyed>
+        {request => <RecurringMatchDialog userId={props.userId} removeName={request.removeName} onClose={closeReview} />}
+      </Show>
       <dl class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
         <div class="min-w-0 rounded-lg border border-forest/10 bg-sage px-3 py-2 text-forest">
           <dt>Card eligible</dt>
@@ -733,7 +764,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                                 </Show>
                               </th>
                               <td class="whitespace-nowrap border-b border-forest/15 px-4 py-3 text-right font-medium text-forest group-hover:bg-page-bg">
-                                {currency(item().amount)}
+                                {currency(props.effectiveBill(item()).amount)}
                               </td>
                               <td class="whitespace-nowrap border-b border-forest/15 px-4 py-3 text-earth group-hover:bg-page-bg">
                                 <Show when={item().lastPaid} fallback="Not recorded">
@@ -779,27 +810,27 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                               </td>
                               <td class="border-b border-forest/15 bg-sage/50 px-4 py-2 group-hover:bg-sage">
                                 <Show
-                                  when={!(props.isLedgerCashFlow && item().source === "ledger")}
+                                  when={item().source !== "ledger" && props.effectiveBill(item()).status !== "paused"}
                                   fallback={
                                     <span
                                       class="inline-flex min-h-11 min-w-24 items-center gap-2 rounded-lg px-3 text-sm font-semibold"
                                       classList={{
-                                        "bg-sage text-forest": props.billPaid(item()),
-                                        "bg-sand text-[#854d0e]": !props.billPaid(item()),
+                                        "bg-sage text-forest": props.effectiveBill(item()).status !== "unpaid",
+                                        "bg-sand text-[#854d0e]": props.effectiveBill(item()).status === "unpaid",
                                       }}
                                     >
                                       <span aria-hidden="true" class="material-icons !text-base">
-                                        {props.billPaid(item()) ? "check_circle" : "schedule"}
+                                        {props.effectiveBill(item()).status === "unpaid" ? "schedule" : "check_circle"}
                                       </span>
-                                      {props.billPaid(item()) ? "Paid" : "Unpaid"}
+                                      {props.effectiveBill(item()).status === "paused" ? "Paid · Paused" : props.billPaid(item()) ? "Paid" : "Unpaid"}
                                     </span>
                                   }
                                 >
                                   <label
                                     class="inline-flex min-h-11 min-w-24 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-semibold"
                                     classList={{
-                                      "bg-sage text-forest": props.billPaid(item()),
-                                      "bg-sand text-[#854d0e]": !props.billPaid(item()),
+                                      "bg-sage text-forest": props.effectiveBill(item()).status !== "unpaid",
+                                      "bg-sand text-[#854d0e]": props.effectiveBill(item()).status === "unpaid",
                                     }}
                                   >
                                     <input
@@ -830,6 +861,29 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                                 >
                                   Edit
                                 </button>
+                                <Show when={item().source === "ledger"}>
+                                  <button
+                                    type="button"
+                                    class={inlineButton}
+                                    disabled={!!editing()}
+                                    onClick={event => {
+                                      reviewTrigger = event.currentTarget;
+                                      setReview({ removeName: item().label });
+                                    }}
+                                  >
+                                    Remove recurring bill
+                                  </button>
+                                </Show>
+                                <Show when={props.effectiveBill(item()).status !== "paid"}>
+                                  <button
+                                    type="button"
+                                    class={inlineButton}
+                                    disabled={!!editing()}
+                                    onClick={() => setStorageError(!props.onTogglePause(item()))}
+                                  >
+                                    {props.effectiveBill(item()).status === "paused" ? "Resume" : "Pause this period"}
+                                  </button>
+                                </Show>
                               </td>
                             </tr>
                           }
