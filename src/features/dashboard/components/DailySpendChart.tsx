@@ -3,9 +3,9 @@ import { SolidApexCharts } from "solid-apexcharts";
 import type { ApexOptions, YAxisAnnotations } from "apexcharts";
 import { state } from "../../../store";
 import { Tooltip } from "../../../components/modules/Tooltip";
+import { isSpendingTransfer } from "../../../utils/transferUtils";
 import { getDateRange } from "../../../utils/date";
 import { formatRupiah, formatRupiahShort } from "../../../utils/format";
-import { EditDailyBudgetModal } from "./EditDailyBudgetModal";
 import type { DailySpendChartProps } from "../../../types";
 
 interface ChartContextWithElement {
@@ -18,7 +18,6 @@ type PositionedYAxisAnnotation = YAxisAnnotations & {
 
 export const DailySpendChart = (props: DailySpendChartProps) => {
   const [dayOffset, setDayOffset] = createSignal(0);
-  const [isEditBudgetOpen, setIsEditBudgetOpen] = createSignal(false);
 
   // Reset offset when month or datePeriod changes
   createEffect(() => {
@@ -58,7 +57,7 @@ export const DailySpendChart = (props: DailySpendChartProps) => {
       });
 
       const amount = dayTransactions.reduce((acc, t) => {
-        if (t.isRecurring) return acc;
+        if (t.isRecurring || isSpendingTransfer(t)) return acc;
         if (t.type === "expense") return acc + t.amount;
         if (t.type === "income") return acc - t.amount;
         return acc;
@@ -240,15 +239,17 @@ export const DailySpendChart = (props: DailySpendChartProps) => {
           </Show>
         </div>
         <Tooltip content="Click to edit budget">
-          <div
+          <button
+            type="button"
+            aria-haspopup="dialog"
             class="text-[9px] sm:text-[10px] font-bold text-earth hover:text-forest uppercase tracking-wider cursor-pointer transition-colors flex items-center gap-1 group/edit shrink-0 ml-auto"
-            onClick={() => setIsEditBudgetOpen(true)}
+            onClick={event => props.onEditBudget(event.currentTarget)}
           >
             <span class="material-icons text-[9px] sm:text-[10px] opacity-0 group-hover/edit:opacity-100 transition-opacity">
               edit
             </span>
             <span>Budget: {formatRupiah(props.dailyBudget())}</span>
-          </div>
+          </button>
         </Tooltip>
       </div>
       <div class="flex-1 min-h-[200px]">
@@ -274,14 +275,6 @@ export const DailySpendChart = (props: DailySpendChartProps) => {
         </Show>
       </div>
 
-      <EditDailyBudgetModal
-        isOpen={isEditBudgetOpen()}
-        onClose={() => setIsEditBudgetOpen(false)}
-        currentBudget={props.dailyBudget()}
-        onSave={(newBudget) => props.setDailyBudget(newBudget)}
-        title="Edit Daily Budget"
-        subtitle="Set your target daily spending allowance to calibrate velocity and bar chart threshold."
-      />
     </div>
   );
 };

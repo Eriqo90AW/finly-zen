@@ -31,6 +31,11 @@ export const getDateRange = (currentMonthStr: string, period: DatePeriod): { sta
   return { start, end };
 };
 
+export function countCalendarDays(start: Date, end: Date): number {
+  const calendarDay = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return (calendarDay(end) - calendarDay(start)) / 86_400_000 + 1;
+}
+
 export const isDateInRange = (dateStr: string | Date, start: Date, end: Date): boolean => {
   const d = typeof dateStr === "string" ? new Date(dateStr) : dateStr;
   return d >= start && d <= end;
@@ -76,3 +81,9 @@ export function composeDateWithTime(selectedYmd: string, originalIso?: string): 
   return result;
 }
 
+
+export function getYearPeriodRanges(year: number, period: DatePeriod) {
+  return Array.from({ length: 12 }, (_, month) =>
+    getDateRange(new Date(year, month, 1).toISOString(), period),
+  );
+}

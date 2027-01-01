@@ -9,12 +9,14 @@ export interface RecurringBill extends MoneyLine {
   cardEligible: boolean;
   checked: boolean;
   paidByPeriod?: Record<string, boolean>;
+  pausedByPeriod?: Record<string, boolean>;
   lastPaid?: string | null;
   nextPayment?: string | null;
   source?: "ledger" | "custom";
 }
 
 export interface LedgerBillMeta {
+  pausedByPeriod?: Record<string, boolean>;
   cardEligible?: boolean;
   nextPayment?: string | null;
   note?: string;
@@ -155,6 +157,7 @@ export function applyScenarioEdits(
       if (!meta) return bill;
       return {
         ...bill,
+        pausedByPeriod: meta.pausedByPeriod,
         cardEligible: meta.cardEligible ?? bill.cardEligible,
         nextPayment: meta.nextPayment !== undefined ? meta.nextPayment : bill.nextPayment,
         note: meta.note !== undefined ? meta.note : bill.note,

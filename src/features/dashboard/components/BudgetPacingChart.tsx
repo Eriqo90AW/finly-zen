@@ -1,9 +1,8 @@
-import { createSignal, createMemo, Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { SolidApexCharts } from "solid-apexcharts";
 import { state } from "../../../store";
 import { formatRupiah } from "../../../utils/format";
 import { Tooltip } from "../../../components/modules/Tooltip";
-import { EditDailyBudgetModal } from "./EditDailyBudgetModal";
 import {
   buildBudgetPacingData,
   buildBudgetPacingSeries,
@@ -13,14 +12,13 @@ import { buildBudgetPacingOptions } from "./budgetPacingOptions";
 import type { BudgetPacingChartProps } from "../../../types";
 
 export const BudgetPacingChart = (props: BudgetPacingChartProps) => {
-  const [isEditBudgetOpen, setIsEditBudgetOpen] = createSignal(false);
 
   const chartData = createMemo(() =>
     buildBudgetPacingData(
       props.transactions || [],
       state.ui.currentMonth,
       state.ui.datePeriod,
-      props.dailyBudget(),
+      props.periodBudget,
     ),
   );
 
@@ -56,20 +54,22 @@ export const BudgetPacingChart = (props: BudgetPacingChartProps) => {
           </p>
         </div>
         <Tooltip content="Click to edit budget">
-          <div
+          <button
+            type="button"
+            aria-haspopup="dialog"
             class="text-right cursor-pointer group/target transition-colors shrink-0 ml-auto whitespace-nowrap"
-            onClick={() => setIsEditBudgetOpen(true)}
+            onClick={event => props.onEditBudget(event.currentTarget)}
           >
-            <div class="text-[9px] sm:text-[10px] font-bold text-earth group-hover/target:text-forest uppercase tracking-wider flex items-center justify-end gap-1 whitespace-nowrap">
+            <span class="text-[9px] sm:text-[10px] font-bold text-earth group-hover/target:text-forest uppercase tracking-wider flex items-center justify-end gap-1 whitespace-nowrap">
               <span class="material-icons text-[10px] opacity-0 group-hover/target:opacity-100 transition-opacity">
                 edit
               </span>
               <span class="whitespace-nowrap">Target Budget</span>
-            </div>
-            <div class="text-xs sm:text-sm font-bold text-forest group-hover/target:text-mid-green transition-colors whitespace-nowrap">
+            </span>
+            <span class="block text-xs sm:text-sm font-bold text-forest group-hover/target:text-mid-green transition-colors whitespace-nowrap">
               {formatRupiah(chartData()[chartData().length - 1]?.target || 0)}
-            </div>
-          </div>
+            </span>
+          </button>
         </Tooltip>
       </div>
 
@@ -91,18 +91,6 @@ export const BudgetPacingChart = (props: BudgetPacingChartProps) => {
         </Show>
       </div>
 
-      <EditDailyBudgetModal
-        isOpen={isEditBudgetOpen()}
-        onClose={() => setIsEditBudgetOpen(false)}
-        currentBudget={props.dailyBudget()}
-        onSave={(newBudget) => {
-          if (props.setDailyBudget) {
-            props.setDailyBudget(newBudget);
-          }
-        }}
-        title="Edit Target Budget"
-        subtitle="Set your target daily budget. Cumulative monthly target pacing updates automatically."
-      />
     </div>
   );
 };

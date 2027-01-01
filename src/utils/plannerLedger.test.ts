@@ -10,7 +10,7 @@ import {
   type Scenario,
   type ScenarioEdits,
 } from "./planner";
-import { buildLedgerCashFlow, normalizeBillKey, periodBoundsFromYmd } from "./plannerLedger";
+import { buildLedgerCashFlow, getEffectiveBill, normalizeBillKey, periodBoundsFromYmd } from "./plannerLedger";
 
 function makeTx(overrides: Partial<Transaction> = {}): Transaction {
   return {
@@ -342,4 +342,26 @@ describe("plannerLedger", () => {
     expect(defaultOnly.cashFlow.savingsBalance).toBe(0);
     expect(calculateScenario(defaultOnly).target).toBe(35_000_000);
   });
+});
+
+it("keeps a pause local to its exact range and gives summed recorded payments priority", () => {
+  const period = { start: "2026-11-21", end: "2026-12-20" };
+  const key = `${period.start}/${period.end}`;
+  const previous = makeTx({ name: "Netflix", amount: 500_000, isRecurring: true, date: "2026-11-01T12:00:00" });
+  const history = [previous];
+  const bill = buildLedgerCashFlow(history, period, defaultScalarSettings).inputs.bills[0];
+  const pausedByPeriod = { [key]: true };
+  expect(getEffectiveBill({ ...bill, pausedByPeriod }, key, bill.checked)).toEqual({ status: "paused", amount: 0 });
+  expect(getEffectiveBill({ ...bill, pausedByPeriod }, "2026-11-22/2026-12-20", bill.checked))
+    .toEqual({ status: "unpaid", amount: 500_000 });
+  expect(bill.lastPaid).toBe("2026-11-01");
+  const payments = [
+    makeTx({ ...previous, id: "partial-1", amount: 200_000, date: "2026-12-05T15:00:00" }),
+    makeTx({ ...previous, id: "partial-2", amount: 300_000, date: "2026-12-09T15:00:00" }),
+  ];
+  const result = buildLedgerCashFlow([...history, ...payments], period, defaultScalarSettings);
+  const paid = result.inputs.bills[0];
+  expect(result.periodTransactionCount).toBe(2);
+  expect(getEffectiveBill({ ...paid, pausedByPeriod }, key, paid.checked)).toEqual({ status: "paid", amount: 500_000 });
+  expect(paid.lastPaid).toBe("2026-12-09");
 });

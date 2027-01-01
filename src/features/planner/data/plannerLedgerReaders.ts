@@ -13,28 +13,37 @@ import {
 } from "../../../store/transactionStore";
 import { buildLedgerCashFlow } from "../../../utils/plannerLedger";
 
+export function readPlannerLedger() {
+  const loading = isTransactionsLoading();
+  const initialized = isTransactionsInitialized();
+  const error = transactionsError();
+
+  if (loading || (!initialized && !error)) {
+    return { status: "loading" as const };
+  }
+  if (!initialized && error) {
+    return {
+      status: "error" as const,
+      message: error,
+      retry: () => { void initializeTransactions(true); },
+    };
+  }
+
+  return {
+    status: "ready" as const,
+    transactions: transactions(),
+    warning: error ?? undefined,
+    retry: error ? () => { void refreshTransactions(); } : undefined,
+  };
+}
+
 export const ledgerScenarioReaders: ScenarioReaders = {
   cashFlow: (_userId, period) => {
-    const loading = isTransactionsLoading();
-    const initialized = isTransactionsInitialized();
-    const error = transactionsError();
-
-    if (loading || (!initialized && !error)) {
-      return { status: "loading" };
-    }
-
-    if (!initialized && error) {
-      return {
-        status: "error",
-        message: error,
-        retry: () => {
-          void initializeTransactions(true);
-        },
-      };
-    }
+    const ledger = readPlannerLedger();
+    if (ledger.status !== "ready") return ledger;
 
     const { inputs, periodTransactionCount, incomeBreakdown } = buildLedgerCashFlow(
-      transactions(),
+      ledger.transactions,
       period,
       ledgerCashFlowDefaults,
     );
@@ -48,12 +57,8 @@ export const ledgerScenarioReaders: ScenarioReaders = {
         inputs,
         incomeBreakdown,
         periodTransactionCount,
-        warning: error ?? undefined,
-        retry: error
-          ? () => {
-              void refreshTransactions();
-            }
-          : undefined,
+        warning: ledger.warning,
+        retry: ledger.retry,
       },
     };
   },

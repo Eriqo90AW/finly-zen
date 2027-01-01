@@ -1,5 +1,6 @@
-import { render, screen } from "@solidjs/testing-library";
-import { describe, expect, it } from "vitest";
+import { resetPreferencesState } from "../../../store/preferencesStore";
+import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Transaction } from "../../../types";
 import { formatRupiah } from "../../../utils/format";
 import { HeroAccountSlide } from "./HeroAccountSlide";
@@ -23,7 +24,7 @@ const makeTx = (overrides: Partial<Transaction>): Transaction => ({
 });
 
 describe("computeHeroAccountStats dailySpendToZero", () => {
-  it("calculates spending from tomorrow on All Accounts only", () => {
+  it("calculates spending from today on All Accounts only", () => {
     const transactions = [
       makeTx({
         id: "inc-1",
@@ -43,7 +44,7 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
     ];
     const accounts = deriveHeroAccounts(transactions);
     const currentMonth = new Date(2026, 10, 1, 12, 0, 0).toISOString();
-    // Nov 12 through Nov 30 inclusive = 19 remaining days
+    // Nov 11 through Nov 30 inclusive = 20 remaining days
     const now = new Date(2026, 10, 11, 8, 30, 0);
 
     const stats = computeHeroAccountStats(transactions, accounts, false, currentMonth, "1-30", now);
@@ -53,15 +54,15 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
 
     expect(allAccounts.name).toBe("All Accounts");
     expect(allAccounts.net).toBe(9_000_000);
-    expect(allAccounts.remainingDays).toBe(19);
-    expect(allAccounts.dailySpendToZero).toBe(9_000_000 / 19);
+    expect(allAccounts.remainingDays).toBe(20);
+    expect(allAccounts.dailySpendToZero).toBe(9_000_000 / 20);
 
     expect(bca.name).toBe("BCA");
     expect(bca.remainingDays).toBe(0);
     expect(bca.dailySpendToZero).toBeNull();
   });
 
-  it("counts tomorrow through the closing date of a 21-20 period", () => {
+  it("counts today through the closing date of a 21-20 period", () => {
     const transactions = [
       makeTx({
         id: "inc-1",
@@ -83,8 +84,8 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
       "21-20",
       new Date(2026, 11, 3, 20, 48, 0),
     );
-    expect(midPeriod[0].remainingDays).toBe(17);
-    expect(midPeriod[0].dailySpendToZero).toBe(2_200_000 / 17);
+    expect(midPeriod[0].remainingDays).toBe(18);
+    expect(midPeriod[0].dailySpendToZero).toBe(2_200_000 / 18);
 
     const dayBeforeClosing = computeHeroAccountStats(
       transactions,
@@ -94,8 +95,8 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
       "21-20",
       new Date(2026, 11, 19, 22),
     );
-    expect(dayBeforeClosing[0].remainingDays).toBe(1);
-    expect(dayBeforeClosing[0].dailySpendToZero).toBe(2_200_000);
+    expect(dayBeforeClosing[0].remainingDays).toBe(2);
+    expect(dayBeforeClosing[0].dailySpendToZero).toBe(1_100_000);
 
     const lastDay = computeHeroAccountStats(
       transactions,
@@ -105,20 +106,20 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
       "21-20",
       new Date(2026, 11, 20, 22, 0, 0),
     );
-    expect(lastDay[0].remainingDays).toBe(0);
-    expect(lastDay[0].dailySpendToZero).toBeNull();
+    expect(lastDay[0].remainingDays).toBe(1);
+    expect(lastDay[0].dailySpendToZero).toBe(2_200_000);
   });
 
-  it("excludes today across local midnight and daylight-saving changes", () => {
+  it("includes today across local midnight and daylight-saving changes", () => {
     const accounts = deriveHeroAccounts([]);
     const month = new Date(2026, 2, 1, 12).toISOString();
     const count = (day: number, hour: number) =>
       computeHeroAccountStats([], accounts, false, month, "1-30", new Date(2026, 2, day, hour))[0]
         .remainingDays;
-    expect(count(7, 23)).toBe(24);
-    expect(count(8, 0)).toBe(23);
-    expect(count(8, 23)).toBe(23);
-    expect(count(9, 0)).toBe(22);
+    expect(count(7, 23)).toBe(25);
+    expect(count(8, 0)).toBe(24);
+    expect(count(8, 23)).toBe(24);
+    expect(count(9, 0)).toBe(23);
   });
 
   it("clamps dailySpendToZero to 0 when All Accounts net balance is non-positive", () => {
@@ -142,7 +143,7 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
       new Date(2026, 10, 21, 9, 0, 0),
     );
 
-    expect(stats[0].remainingDays).toBe(9);
+    expect(stats[0].remainingDays).toBe(10);
     expect(stats[0].dailySpendToZero).toBe(0);
   });
 
@@ -195,6 +196,9 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
 });
 
 describe("HeroAccountSlide daily spend-to-zero readout", () => {
+  afterEach(resetPreferencesState);
+
+  const targetProps = { fixedDailyRate: 10_000_000 / 30, onEditBudget: () => {} };
   const baseStats: HeroAccountStats = {
     name: "All Accounts",
     color: undefined,
@@ -211,17 +215,57 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
 
   it("renders Daily Spend Target on All Accounts during an active period", () => {
     render(() => (
-      <HeroAccountSlide stats={baseStats} displayValue={baseStats.net} showAllTime={false} />
+      <HeroAccountSlide {...targetProps} stats={baseStats} displayValue={baseStats.net} showAllTime={false} />
     ));
 
     expect(screen.getByText("Daily Spend Target")).toBeTruthy();
-    expect(screen.getByText(formatRupiah(422_249))).toBeTruthy();
+    expect(screen.getByText(formatRupiah(333_333))).toBeTruthy();
+    const card = screen.getByRole("region", { name: "Daily Spend Target" });
+    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Edit daily spend target" }), { key: "ArrowRight" });
+    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
+    expect(card.querySelector('[aria-hidden="false"]')).toHaveTextContent(formatRupiah(422_249));
     expect(screen.getByText("22 days left")).toBeTruthy();
+  });
+
+  it("follows a horizontal drag and switches both ways without opening the editor", () => {
+    const edit = vi.fn();
+    render(() => (
+      <HeroAccountSlide
+        {...targetProps}
+        onEditBudget={edit}
+        stats={baseStats}
+        displayValue={baseStats.net}
+        showAllTime={false}
+      />
+    ));
+    const surface = screen.getByRole("region", { name: "Daily Spend Target" });
+    const trigger = screen.getByRole("button", { name: "Edit daily spend target" });
+    const pointer = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 };
+    fireEvent.pointerDown(trigger, { ...pointer, clientX: 100, clientY: 20 });
+    fireEvent.pointerMove(trigger, { ...pointer, clientX: 95, clientY: 70 });
+    fireEvent.pointerUp(trigger, { ...pointer, clientX: 95, clientY: 70 });
+    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+
+    for (const [start, end, mode] of [
+      [100, 30, "Remaining Balance"], [30, 100, "Fixed Budget"],
+    ] as const) {
+      fireEvent.pointerDown(trigger, { ...pointer, clientX: start, clientY: 20 });
+      fireEvent.pointerMove(surface, { ...pointer, clientX: end, clientY: 20 });
+      fireEvent.pointerUp(surface, { ...pointer, clientX: end, clientY: 20 });
+      fireEvent.click(trigger, { detail: 1 });
+      expect(screen.getByRole("button", { name: mode, pressed: true })).toBeVisible();
+    }
+    expect(edit).not.toHaveBeenCalled();
+    fireEvent.pointerDown(trigger, { ...pointer, clientX: 50, clientY: 20 });
+    fireEvent.pointerUp(trigger, { ...pointer, clientX: 50, clientY: 20 });
+    fireEvent.click(trigger, { detail: 1 });
+    expect(edit).toHaveBeenCalledOnce();
   });
 
   it("uses singular day label when 1 day remains", () => {
     render(() => (
-      <HeroAccountSlide
+      <HeroAccountSlide {...targetProps}
         stats={{ ...baseStats, remainingDays: 1, dailySpendToZero: 500_000 }}
         displayValue={500_000}
         showAllTime={false}
@@ -233,7 +277,7 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
 
   it("omits Daily Spend Target on individual accounts, All Time mode, or ended periods", () => {
     const { unmount } = render(() => (
-      <HeroAccountSlide
+      <HeroAccountSlide {...targetProps}
         stats={{ ...baseStats, name: "BCA", remainingDays: 0, dailySpendToZero: null }}
         displayValue={baseStats.net}
         showAllTime={false}
@@ -243,13 +287,13 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     unmount();
 
     const { unmount: unmountAllTime } = render(() => (
-      <HeroAccountSlide stats={baseStats} displayValue={baseStats.net} showAllTime={true} />
+      <HeroAccountSlide {...targetProps} stats={baseStats} displayValue={baseStats.net} showAllTime={true} />
     ));
     expect(screen.queryByText("Daily Spend Target")).toBeNull();
     unmountAllTime();
 
     render(() => (
-      <HeroAccountSlide
+      <HeroAccountSlide {...targetProps}
         stats={{ ...baseStats, remainingDays: 0, dailySpendToZero: null }}
         displayValue={baseStats.net}
         showAllTime={false}

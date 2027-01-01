@@ -42,7 +42,9 @@ import {
   resetAppState,
   setSelectedAccount,
   setState,
+  state,
 } from "../store";
+import { resetPreferencesState } from "../store/preferencesStore";
 import {
   drawerState,
   initializeTransactions,
@@ -562,5 +564,74 @@ describe("Dashboard transaction search", () => {
     const remountedInput = within(remountedCard).getByLabelText("Search transactions") as HTMLInputElement;
     expect(remountedInput.value).toBe("");
     expect(within(remountedCard).getByText("November Salary")).toBeVisible();
+  });
+});
+
+describe("dashboard period budget", () => {
+  it("shares one editor across the card and charts and keeps chart math independent of card mode", async () => {
+    const user = userEvent.setup();
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+      this.open = true;
+    });
+    const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+      this.open = false;
+    });
+    vi.setSystemTime(new Date(2026, 10, 21, 12));
+    resetAppState();
+    resetTransactionStore();
+    resetPreferencesState();
+    setState("ui", { currentMonth: new Date(2026, 10, 1).toISOString(), datePeriod: "1-30" });
+    setState("settings", "monthlyLimit", 10_000_000);
+    const date = new Date(2026, 10, 21, 9).toISOString();
+    getTransactionsMock.mockReset().mockResolvedValue([
+      tx({ id: "salary", date, amount: 4_500_000, type: "income", isRecurring: true }),
+      tx({ id: "refund", date, amount: 100_000, type: "income" }),
+      tx({ id: "lunch", date, amount: 200_000 }),
+      tx({ id: "subscription", date, amount: 400_000, isRecurring: true }),
+      tx({ id: "transfer-in", date, amount: 500_000, type: "income", category: "Transfer" }),
+      tx({ id: "transfer-out", date, amount: 500_000, category: "Transfer" }),
+    ]);
+    try {
+      await initializeTransactions();
+      render(() => <Dashboard />);
+      expect(screen.getByRole("region", { name: "Daily Spend Target" }).querySelector('[aria-hidden="false"]')).toHaveTextContent("Rp333.333");
+      expect(screen.getByRole("button", { name: /Budget:? Rp333/ })).toBeVisible();
+      expect(screen.getByRole("button", { name: /Target budget Rp10/i })).toBeVisible();
+      const series = screen.getAllByTestId("mock-apexchart").map(chart => chart.getAttribute("data-series"));
+      expect(series.some(value => value?.includes('"name":"Spent","data":[0,0,0,0,0,0,100000]'))).toBe(true);
+      expect(series.some(value => value?.includes('"name":"Actual","type":"area"') && value.includes("600000"))).toBe(true);
+
+      await user.click(screen.getByRole("button", { name: "Remaining Balance" }));
+      expect(screen.getByRole("region", { name: "Daily Spend Target" }).querySelector('[aria-hidden="false"]')).toHaveTextContent("Rp400.000");
+      expect(screen.getByRole("button", { name: /Budget:? Rp333/ })).toBeVisible();
+
+      const card = screen.getByRole("button", { name: "Edit daily spend target" });
+      card.focus();
+      await user.keyboard("{Enter}");
+      const input = screen.getByRole("textbox", { name: "Period amount (Rp)" });
+      expect(input).toHaveFocus();
+      expect(screen.getByText("Rp333.333 per day over 30 days")).toBeVisible();
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(card).toHaveFocus();
+      expect(state.settings.monthlyLimit).toBe(10_000_000);
+      await user.click(screen.getByRole("button", { name: /Target budget Rp10/i }));
+      const edit = screen.getByRole("textbox", { name: "Period amount (Rp)" });
+      await user.clear(edit);
+      await user.type(edit, "9000000");
+      await user.click(screen.getByRole("button", { name: "Save budget" }));
+      expect(state.settings.monthlyLimit).toBe(9_000_000);
+      expect(screen.getByRole("button", { name: /Budget:? Rp300/ })).toBeVisible();
+      setState("ui", "currentMonth", new Date(2026, 11, 1).toISOString());
+      expect(screen.getByRole("button", { name: /Budget:? Rp290\.323/ })).toBeVisible();
+      expect(screen.getByRole("button", { name: /Target budget Rp9/i })).toBeVisible();
+    } finally {
+      cleanup();
+      showModal.mockRestore();
+      close.mockRestore();
+      vi.useRealTimers();
+      resetPreferencesState();
+      resetAppState();
+      resetTransactionStore();
+    }
   });
 });

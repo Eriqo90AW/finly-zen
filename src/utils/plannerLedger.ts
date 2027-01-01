@@ -1,7 +1,7 @@
 import type { Transaction } from "../types";
 import { getLocalYmd, isDateInRange, localDateFromYmd } from "./date";
 import type { CashFlowPlan, MoneyLine, RecurringBill } from "./planner";
-import { isTransferTransaction } from "./transferUtils";
+import { isSpendingTransfer, isTransferTransaction } from "./transferUtils";
 
 export type LedgerCashFlowDefaults = Pick<
   CashFlowPlan,
@@ -20,8 +20,12 @@ export function periodBoundsFromYmd(period: { start: string; end: string }): {
 }
 
 export function normalizeBillKey(name: string, category?: string): string {
-  const base = (name || category || "recurring-bill").trim().toLowerCase().replace(/\s+/g, " ");
-  return base || "recurring-bill";
+  return (name.trim() || category?.trim() || "recurring-bill").toLowerCase().replace(/\s+/g, " ");
+}
+
+export function getEffectiveBill(bill: RecurringBill, periodKey: string, paid: boolean) {
+  const status = paid ? "paid" : bill.pausedByPeriod?.[periodKey] ? "paused" : "unpaid";
+  return { status, amount: status === "paused" ? 0 : bill.amount };
 }
 
 function safeTimestamp(date: string): number {
@@ -80,7 +84,7 @@ export function deriveLedgerRecurringBills(
 ): RecurringBill[] {
   const groups = new Map<string, Transaction[]>();
   for (const tx of nonTransferTransactions) {
-    if (tx.type !== "expense" || !tx.isRecurring) continue;
+    if (tx.type !== "expense" || !tx.isRecurring || isSpendingTransfer(tx)) continue;
     const key = normalizeBillKey(tx.name, tx.category);
     const list = groups.get(key);
     if (list) list.push(tx);

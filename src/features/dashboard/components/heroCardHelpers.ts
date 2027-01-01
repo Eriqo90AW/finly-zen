@@ -1,5 +1,5 @@
-import { getDateRange, isDateInRange } from "../../../utils/date";
-import { isTransferTransaction } from "../../../utils/transferUtils";
+import { countCalendarDays, getDateRange, isDateInRange } from "../../../utils/date";
+import { isSpendingTransfer, isTransferTransaction } from "../../../utils/transferUtils";
 import type { DatePeriod, Transaction } from "../../../types";
 
 export interface HeroAccountEntry {
@@ -70,12 +70,7 @@ export const computeHeroAccountStats = (
 
   let remainingDays = 0;
   if (!showAllTime && now <= end) {
-    const futurePeriod = now < start;
-    const anchor = futurePeriod ? start : now;
-    const anchorDayUtc = Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
-    const endDayUtc = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
-    // Active periods count tomorrow through closing day. Future periods include their first day.
-    remainingDays = Math.max(0, (endDayUtc - anchorDayUtc) / msPerDay + Number(futurePeriod));
+    remainingDays = countCalendarDays(now < start ? start : now, end);
   }
 
   const statsMap = new Map<string, RawAccountAccumulator>();
@@ -114,7 +109,7 @@ export const computeHeroAccountStats = (
     }
 
     const all = statsMap.get("All Accounts");
-    if (all) {
+    if (all && (showAllTime || !isSpendingTransfer(t))) {
       if (type === "income") all.income += amount;
       else if (type === "expense") {
         all.expenses += amount;
