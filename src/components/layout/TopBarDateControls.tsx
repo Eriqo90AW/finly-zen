@@ -2,7 +2,8 @@ import ChevronLeftIcon from "@suid/icons-material/ChevronLeft";
 import ChevronRightIcon from "@suid/icons-material/ChevronRight";
 import CalendarRange from "lucide-solid/icons/calendar-range";
 import ChevronDown from "lucide-solid/icons/chevron-down";
-import { type Accessor, createMemo } from "solid-js";
+import { type Accessor, createMemo, Show } from "solid-js";
+import { useTopBarPeriodSlot } from "../../context/topBarPeriodSlot";
 import { nextMonth, prevMonth, setDatePeriod, state } from "../../store";
 import type { DatePeriod } from "../../types";
 import { getDateRange } from "../../utils/date";
@@ -12,6 +13,7 @@ interface TopBarDateControlsProps {
   formattedDate: Accessor<string>;
   pickerOpen: boolean;
   onOpenPicker: (trigger: HTMLButtonElement) => void;
+  withPeriodSlot?: boolean;
 }
 
 const DATE_PERIODS: Array<{ value: DatePeriod; label: string }> = [
@@ -110,13 +112,27 @@ const MonthNavigation = (props: TopBarDateControlsProps & { compact?: boolean })
 export const TopBarDateControlsDesktop = (props: TopBarDateControlsProps) => (
   <>
     <MonthNavigation {...props} />
-    <PeriodSelect />
+    <DatePeriodActions withPeriodSlot={props.withPeriodSlot} />
   </>
 );
 
 export const TopBarDateControlsMobile = (props: TopBarDateControlsProps) => (
   <div class="flex w-full shrink-0 items-center justify-between gap-2 py-1">
     <MonthNavigation {...props} compact />
-    <PeriodSelect compact />
+    <DatePeriodActions compact withPeriodSlot={props.withPeriodSlot} />
   </div>
 );
+
+function DatePeriodActions(props: Pick<TopBarDateControlsProps, "withPeriodSlot"> & PeriodSelectProps) {
+  const slot = useTopBarPeriodSlot();
+  return (
+    <Show when={props.withPeriodSlot && slot} fallback={<PeriodSelect compact={props.compact} />}>
+      {(activeSlot) => (
+        <div class="flex shrink-0 items-center gap-2">
+          <PeriodSelect compact={props.compact} />
+          <div ref={props.compact ? activeSlot().setMobile : activeSlot().setDesktop} class="flex empty:hidden" />
+        </div>
+      )}
+    </Show>
+  );
+}

@@ -141,9 +141,7 @@ export const computeHeroAccountStats = (
     const isAllAccounts = acc.name === "All Accounts";
     const dailySpendToZero =
       isAllAccounts && !showAllTime && remainingDays > 0
-        ? net > 0
-          ? net / remainingDays
-          : 0
+        ? net / remainingDays
         : null;
 
     return {
@@ -156,3 +154,13 @@ export const computeHeroAccountStats = (
     };
   });
 };
+
+export function calculateDailyBudgetAllowance(
+  periodBudget: number,
+  recordedExpenses: number,
+  recurringBillReserve: number,
+  remainingDays: number,
+): number {
+  if (remainingDays <= 0) return 0;
+  return Math.max(0, periodBudget - recordedExpenses - recurringBillReserve) / remainingDays;
+}

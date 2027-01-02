@@ -5,10 +5,19 @@ import type { Transaction } from "../../../types";
 import { formatRupiah } from "../../../utils/format";
 import { HeroAccountSlide } from "./HeroAccountSlide";
 import {
+  calculateDailyBudgetAllowance,
   computeHeroAccountStats,
   deriveHeroAccounts,
   type HeroAccountStats,
 } from "./heroCardHelpers";
+
+it("spreads the period budget left after expenses and unpaid bills across the days left", () => {
+  expect(calculateDailyBudgetAllowance(10_000_000, 6_000_000, 1_000_000, 10)).toBe(300_000);
+  expect(calculateDailyBudgetAllowance(10_000_000, 7_000_000, 0, 10)).toBe(300_000);
+  expect(calculateDailyBudgetAllowance(10_000_000, 6_000_000, 1_000_000, 1)).toBe(3_000_000);
+  expect(calculateDailyBudgetAllowance(10_000_000, 6_000_000, 1_000_000, 0)).toBe(0);
+  expect(calculateDailyBudgetAllowance(10_000_000, 9_500_000, 1_000_000, 10)).toBe(0);
+});
 
 const makeTx = (overrides: Partial<Transaction>): Transaction => ({
   id: overrides.id ?? "tx-1",
@@ -122,7 +131,7 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
     expect(count(9, 0)).toBe(23);
   });
 
-  it("clamps dailySpendToZero to 0 when All Accounts net balance is non-positive", () => {
+  it("shows a negative daily amount when All Accounts has a deficit", () => {
     const transactions = [
       makeTx({
         id: "exp-1",
@@ -144,7 +153,7 @@ describe("computeHeroAccountStats dailySpendToZero", () => {
     );
 
     expect(stats[0].remainingDays).toBe(10);
-    expect(stats[0].dailySpendToZero).toBe(0);
+    expect(stats[0].dailySpendToZero).toBe(-50_000);
   });
 
   it("hides dailySpendToZero in All Time mode and for past periods, and uses full length for future periods", () => {
@@ -219,21 +228,21 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     ));
 
     expect(screen.getByText("Daily Spend Target")).toBeTruthy();
-    expect(screen.getByText(formatRupiah(333_333))).toBeTruthy();
-    expect(screen.queryByText(formatRupiah(422_249))).toBeNull();
+    expect(screen.getByText(formatRupiah(422_249))).toBeTruthy();
+    expect(screen.queryByText(formatRupiah(333_333))).toBeNull();
     const card = screen.getByRole("region", { name: "Daily Spend Target" });
     expect(card.querySelector(".material-icons")).toBeNull();
-    expect(screen.getByText("Fixed Budget")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: false })).toBeVisible();
-    const modeGroup = screen.getByRole("group", { name: "Daily spend target mode" });
-    expect(modeGroup.querySelectorAll("button")).toHaveLength(2);
-    fireEvent.keyDown(screen.getByRole("button", { name: "Edit daily spend target" }), { key: "ArrowRight" });
     expect(screen.getByText("Remaining Balance")).toBeVisible();
     expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
     expect(screen.getByRole("button", { name: "Fixed Budget", pressed: false })).toBeVisible();
-    expect(screen.getByText(formatRupiah(422_249))).toBeVisible();
-    expect(screen.queryByText(formatRupiah(333_333))).toBeNull();
+    const modeGroup = screen.getByRole("group", { name: "Daily spend target mode" });
+    expect(modeGroup.querySelectorAll("button")).toHaveLength(2);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Edit daily spend target" }), { key: "ArrowRight" });
+    expect(screen.getByText("Fixed Budget")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: false })).toBeVisible();
+    expect(screen.getByText(formatRupiah(333_333))).toBeVisible();
+    expect(screen.queryByText(formatRupiah(422_249))).toBeNull();
     expect(screen.getByText("22 days left")).toBeTruthy();
   });
 
@@ -254,10 +263,10 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     fireEvent.pointerDown(trigger, { ...pointer, clientX: 100, clientY: 20 });
     fireEvent.pointerMove(trigger, { ...pointer, clientX: 95, clientY: 70 });
     fireEvent.pointerUp(trigger, { ...pointer, clientX: 95, clientY: 70 });
-    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
 
     for (const [start, end, mode] of [
-      [100, 30, "Remaining Balance"], [30, 100, "Fixed Budget"],
+      [100, 30, "Fixed Budget"], [30, 100, "Remaining Balance"],
     ] as const) {
       fireEvent.pointerDown(trigger, { ...pointer, clientX: start, clientY: 20 });
       fireEvent.pointerMove(surface, { ...pointer, clientX: end, clientY: 20 });
@@ -289,12 +298,12 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
 
     fireEvent.pointerDown(badge, { ...pointer, pointerType: "touch", clientX: 100 });
     fireEvent.pointerUp(badge, { ...pointer, pointerType: "touch", clientX: 72 });
-    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
 
     fireEvent.pointerDown(surface, { ...pointer, pointerType: "mouse", clientX: 10 });
     fireEvent.pointerMove(surface, { ...pointer, pointerType: "mouse", clientX: 18 });
     fireEvent.pointerUp(surface, { ...pointer, pointerType: "mouse", clientX: 39 });
-    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
     expect(edit).not.toHaveBeenCalled();
   });
 
@@ -312,27 +321,28 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
 
     const trigger = screen.getByRole("button", { name: "Edit daily spend target" });
     expect(trigger).not.toHaveTextContent("edit");
-    fireEvent.click(screen.getByRole("button", { name: "Remaining Balance" }), { detail: 1 });
-    expect(screen.getByText("Remaining Balance")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
-    fireEvent.keyDown(trigger, { key: "ArrowLeft" });
+    fireEvent.click(screen.getByRole("button", { name: "Fixed Budget" }), { detail: 1 });
     expect(screen.getByText("Fixed Budget")).toBeVisible();
     expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+    fireEvent.keyDown(trigger, { key: "ArrowLeft" });
+    expect(screen.getByText("Remaining Balance")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
     expect(edit).not.toHaveBeenCalled();
     fireEvent.click(trigger, { detail: 1 });
     expect(edit).toHaveBeenCalledOnce();
   });
 
-  it("uses singular day label when 1 day remains", () => {
+  it("shows the minus sign and singular day label when 1 day remains with a deficit", () => {
     render(() => (
       <HeroAccountSlide {...targetProps}
-        stats={{ ...baseStats, remainingDays: 1, dailySpendToZero: 500_000 }}
-        displayValue={500_000}
+        stats={{ ...baseStats, remainingDays: 1, dailySpendToZero: -500_000 }}
+        displayValue={-500_000}
         showAllTime={false}
       />
     ));
 
     expect(screen.getByText("1 day left")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit daily spend target" })).toHaveTextContent("-Rp500.000");
   });
 
   it("omits Daily Spend Target on individual accounts, All Time mode, or ended periods", () => {

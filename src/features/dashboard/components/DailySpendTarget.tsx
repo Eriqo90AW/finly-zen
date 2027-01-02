@@ -7,8 +7,8 @@ const DRAG_SLOP = 6;
 const SWIPE_DISTANCE = 24;
 
 const modes = [
-  { value: "fixed-budget", label: "Fixed Budget" },
   { value: "remaining-balance", label: "Remaining Balance" },
+  { value: "fixed-budget", label: "Fixed Budget" },
 ] as const;
 
 export function DailySpendTarget(props: {
@@ -59,7 +59,7 @@ export function DailySpendTarget(props: {
       const dy = event.clientY - gesture.y;
       if (Math.abs(dx) >= SWIPE_DISTANCE && (dragging || Math.abs(dx) > Math.abs(dy))) {
         suppressClick = true;
-        chooseMode(dx < 0 ? "remaining-balance" : "fixed-budget");
+        chooseMode(modes[dx < 0 ? 1 : 0].value);
       }
     }
     gesture = undefined;
@@ -88,7 +88,7 @@ export function DailySpendTarget(props: {
         onKeyDown={event => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
-          chooseMode(event.key === "ArrowRight" ? "remaining-balance" : "fixed-budget");
+          chooseMode(modes[event.key === "ArrowRight" ? 1 : 0].value);
         }}
       >
         <span class="block text-[10px] font-bold uppercase tracking-wider text-forest/75 sm:text-sage/85">

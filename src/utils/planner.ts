@@ -137,6 +137,26 @@ export function resolveNextPaymentDate(
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 const toBasisPoints = (weight: number) => Math.round(weight * 100);
 
+export function applyLedgerBillEdits(ledgerBills: readonly RecurringBill[], ledgerEdits?: CashFlowPlanEdits): RecurringBill[] {
+  const ledgerBillMeta = ledgerEdits?.ledgerBillMeta;
+  const syncedBills = ledgerBills.map((bill) => {
+    const meta = ledgerBillMeta?.[bill.id];
+    if (!meta) return bill;
+    return {
+      ...bill,
+      pausedByPeriod: meta.pausedByPeriod,
+      cardEligible: meta.cardEligible ?? bill.cardEligible,
+      nextPayment: meta.nextPayment !== undefined ? meta.nextPayment : bill.nextPayment,
+      note: meta.note !== undefined ? meta.note : bill.note,
+    };
+  });
+  const customBills = (ledgerEdits?.customBills ?? []).map((bill) => ({
+    ...bill,
+    source: "custom" as const,
+  }));
+  return [...syncedBills, ...customBills];
+}
+
 export function applyScenarioEdits(
   defaults: Scenario,
   edits: ScenarioEdits,
@@ -151,28 +171,12 @@ export function applyScenarioEdits(
 
   if (options?.isLedgerCashFlow) {
     const ledgerEdits = edits.cashFlow;
-    const ledgerBillMeta = ledgerEdits?.ledgerBillMeta;
-    const syncedBills = defaults.cashFlow.bills.map((bill) => {
-      const meta = ledgerBillMeta?.[bill.id];
-      if (!meta) return bill;
-      return {
-        ...bill,
-        pausedByPeriod: meta.pausedByPeriod,
-        cardEligible: meta.cardEligible ?? bill.cardEligible,
-        nextPayment: meta.nextPayment !== undefined ? meta.nextPayment : bill.nextPayment,
-        note: meta.note !== undefined ? meta.note : bill.note,
-      };
-    });
-    const customBills = (ledgerEdits?.customBills ?? []).map((bill) => ({
-      ...bill,
-      source: "custom" as const,
-    }));
 
     return {
       cashFlow: {
         income: defaults.cashFlow.income,
         expenses: defaults.cashFlow.expenses,
-        bills: [...syncedBills, ...customBills],
+        bills: applyLedgerBillEdits(defaults.cashFlow.bills, ledgerEdits),
         reserve: ledgerEdits?.reserve ?? defaults.cashFlow.reserve,
         requestedContribution:
           ledgerEdits?.requestedContribution ?? defaults.cashFlow.requestedContribution,

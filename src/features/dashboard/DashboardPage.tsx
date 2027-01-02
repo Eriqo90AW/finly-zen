@@ -1,5 +1,6 @@
 import { createSignal, createMemo, onCleanup, Show } from "solid-js";
 import { RecentTransactions } from "../transactions";
+import { useRecurringBillReserve } from "../planner";
 import { ActivityCalendar } from "./components/ActivityCalendar";
 import { ExpenseCategoryCard } from "./components/ExpenseCategoryCard";
 import { IncomeCategoryCard } from "./components/IncomeCategoryCard";
@@ -22,6 +23,7 @@ export const DashboardPage = () => {
   const period = createMemo(() => getDateRange(state.ui.currentMonth, state.ui.datePeriod));
   const periodDays = () => countCalendarDays(period().start, period().end);
   const dailyBudget = () => state.settings.monthlyLimit / periodDays();
+  const recurringBillReserve = useRecurringBillReserve(transactions, period);
   const [budgetTrigger, setBudgetTrigger] = createSignal<HTMLButtonElement>();
   const [budgetFeedback, setBudgetFeedback] = createSignal("");
   let budgetFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +97,8 @@ export const DashboardPage = () => {
         <div class="col-span-1 sm:col-span-2 lg:col-span-12 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
           <div class="col-span-1 lg:col-span-8 min-w-0 flex flex-col">
             <HeroCard
-              fixedDailyRate={dailyBudget()}
+              periodBudget={state.settings.monthlyLimit}
+              recurringBillReserve={recurringBillReserve()}
               onEditBudget={editBudget}
               allTransactions={transactions() || []}
               monthlyTransactions={monthlyTransactions()}

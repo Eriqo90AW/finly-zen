@@ -45,6 +45,7 @@ const TopBar = (props: TopBarProps) => {
   const params = useParams();
 
   const isStockPage = () => location.pathname.startsWith("/stock");
+  const isPlannerPage = () => location.pathname === "/planner";
   const isPortfolioPage = () =>
     location.pathname.startsWith("/portfolio") || location.pathname === "/quick-portfolio";
 
@@ -101,7 +102,13 @@ const TopBar = (props: TopBarProps) => {
   return (
     <header class="bg-white border-b border-forest/10 flex flex-col shrink-0">
       {/* Row 1: Primary Header Bar */}
-      <div class="h-16 lg:h-20 flex items-center justify-between px-3 sm:px-4 lg:px-8">
+      <div
+        class="h-16 flex items-center justify-between px-3 sm:px-4 lg:px-8"
+        classList={{
+          "lg:h-20": !isPlannerPage(),
+          "lg:h-auto lg:min-h-20 lg:flex-wrap lg:gap-2 lg:py-2": isPlannerPage(),
+        }}
+      >
         {/* Left Section: Mobile Hamburger + Desktop Left Header Content */}
         <div class="flex items-center gap-3 lg:gap-6 min-w-0">
           {/* Mobile Hamburger Button */}
@@ -122,7 +129,7 @@ const TopBar = (props: TopBarProps) => {
           </div>
 
           {/* Desktop Left Section */}
-          <div class="hidden lg:flex items-center gap-6">
+          <div class="hidden lg:flex items-center gap-6" classList={{ "min-w-0 flex-wrap": isPlannerPage() }}>
             <Show
               when={!isStockPage()}
               fallback={<TopBarStockHeaderDesktop marketStatus={marketStatus} />}
@@ -134,6 +141,7 @@ const TopBar = (props: TopBarProps) => {
                     formattedDate={formattedDate}
                     pickerOpen={!!pickerTrigger()}
                     onOpenPicker={setPickerTrigger}
+                    withPeriodSlot={isPlannerPage()}
                   />
                 }
               >
@@ -186,6 +194,7 @@ const TopBar = (props: TopBarProps) => {
                 formattedDate={formattedDate}
                 pickerOpen={!!pickerTrigger()}
                 onOpenPicker={setPickerTrigger}
+                withPeriodSlot={isPlannerPage()}
               />
             }
           >

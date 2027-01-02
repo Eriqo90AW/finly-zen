@@ -22,7 +22,7 @@ export const textLinkClass =
 export const subsectionHeadingClass =
   "font-cormorant text-[1.75rem] font-bold leading-tight text-forest sm:text-[2rem]";
 export const sectionClass =
-  "grid min-w-0 content-start gap-4 border-t border-forest/15 px-1 pt-5 sm:pt-6";
+  "grid min-w-0 grid-cols-1 content-start gap-4 border-t border-forest/15 pt-5 sm:pt-6";
 export const numberClass = "font-cormorant font-bold tabular-nums leading-none";
 const billDateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",

@@ -28,6 +28,10 @@ export function getEffectiveBill(bill: RecurringBill, periodKey: string, paid: b
   return { status, amount: status === "paused" ? 0 : bill.amount };
 }
 
+export function isLedgerBillPaid(bill: RecurringBill, periodKey: string): boolean {
+  return bill.source === "ledger" ? bill.checked : !!bill.paidByPeriod?.[periodKey];
+}
+
 function safeTimestamp(date: string): number {
   const time = new Date(date).getTime();
   return Number.isNaN(time) ? 0 : time;

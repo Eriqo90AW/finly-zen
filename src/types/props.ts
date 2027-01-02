@@ -44,7 +44,8 @@ export interface DCFValuationCalculatorProps {
 
 
 export interface HeroCardProps {
-  fixedDailyRate: number;
+  periodBudget: number;
+  recurringBillReserve: number;
   onEditBudget: (trigger: HTMLButtonElement) => void;
   allTransactions: Transaction[];
   monthlyTransactions: Transaction[];

@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@solidjs/te
 import { createSignal, type ParentProps } from "solid-js";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import Sidebar from "../components/layout/Sidebar";
+import TopBar from "../components/layout/TopBar";
+import { TopBarPeriodSlotProvider } from "../context/topBarPeriodSlot";
 import * as expenseData from "../data/expenseData";
 import {
   referencePeriod,
@@ -233,6 +235,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   localStorage.clear();
   plannerDb.scenarios.clear();
   plannerDb.failLoad = false;
@@ -266,13 +269,18 @@ function referenceScenario() {
   return { cashFlow: cash.data.inputs, portfolio: portfolio.data.inputs };
 }
 
-function renderRoute(path = "/planner") {
+function renderRoute(path = "/planner", withTopBar = false) {
   const history = createMemoryHistory();
   history.set({ value: path });
   const Shell = (props: ParentProps) => (
     <>
       <Sidebar />
-      {props.children}
+      {withTopBar ? (
+        <TopBarPeriodSlotProvider>
+          <TopBar />
+          <main>{props.children}</main>
+        </TopBarPeriodSlotProvider>
+      ) : props.children}
     </>
   );
   render(() => (
@@ -500,7 +508,11 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   expect(plnRow.getByText("29 Nov 2026")).toBeVisible();
   expect(plnRow.queryByRole("checkbox")).toBeNull();
 
-  const gptRow = within(table.getByRole("rowheader", { name: "AI Subs (ChatGPT)" }).closest("tr")!);
+  const gptName = table.getByRole("rowheader", { name: "AI Subs (ChatGPT)" });
+  expect(gptName).toHaveClass("whitespace-nowrap", "sm:sticky");
+  expect(gptName).not.toHaveClass("sticky");
+  expect(billsSection.getByRole("region", { name: "Bill checklist table" })).toHaveClass("overflow-x-auto");
+  const gptRow = within(gptName.closest("tr")!);
   expect(gptRow.getByText("Unpaid")).toBeVisible();
   expect(gptRow.getByText("5 Nov 2026")).toBeVisible();
 
@@ -1014,6 +1026,14 @@ it("pauses ledger and manual bills for exact dates, survives a failed sync and r
   await screen.findByRole("region", { name: "Recurring bills" });
   const bills = () => within(screen.getByRole("region", { name: "Recurring bills" }));
   const row = (name: string) => within(bills().getByRole("row", { name: new RegExp(name) }));
+  const leftToPay = () => bills().getByText("Left to pay").nextElementSibling;
+  const checklist = bills().getByText("Bill checklist").closest("details");
+  expect(checklist).not.toHaveAttribute("open");
+  expect(bills().getAllByRole("term").map((term) => term.textContent)).toEqual([
+    "Card eligible", "Card ineligible", "Total bills", "Left to pay",
+  ]);
+  expect(leftToPay()).toBeVisible();
+  await waitFor(() => expect(leftToPay()).toHaveTextContent(/^Rp1\.000\.000$/));
   fireEvent.click(bills().getByText("Bill checklist"));
   await waitFor(() => expect(row("Parking").getByText("Unpaid")).toBeVisible());
   expect(bills().getByText("0 of 2 paid")).toBeVisible();
@@ -1023,9 +1043,11 @@ it("pauses ledger and manual bills for exact dates, survives a failed sync and r
   expect(row("Phone Plan").getByText("Rp0")).toBeVisible();
   expect(row("Phone Plan").getByText("10 Nov 2026")).toBeVisible();
   expect(bills().getByText("1 of 2 paid")).toBeVisible();
-  expect(bills().getAllByText("Rp500.000")).toHaveLength(3);
+  expect(leftToPay()).toHaveTextContent(/^Rp500\.000$/);
+  expect(bills().getByText("Total bills").nextElementSibling).toHaveTextContent(/^Rp500\.000$/);
   fireEvent.click(row("Parking").getByRole("button", { name: "Pause this period" }));
   expect(bills().getByText("2 of 2 paid")).toBeVisible();
+  expect(leftToPay()).toHaveTextContent(/^Rp0$/);
   await screen.findByText(/Changes are saved on this device/);
   cleanup();
   plannerDb.failSave = false;
@@ -1034,19 +1056,56 @@ it("pauses ledger and manual bills for exact dates, survives a failed sync and r
   await waitFor(() => expect(bills().getByText("2 of 2 paid")).toBeVisible());
   setState("ui", "datePeriod", "1-30");
   expect(bills().getByText("0 of 2 paid")).toBeVisible();
+  expect(leftToPay()).toHaveTextContent(/^Rp1\.000\.000$/);
   setState("ui", "datePeriod", "21-20");
-  fireEvent.click(row("Parking").getByRole("button", { name: "Resume" }));
+  const resume = row("Parking").getByRole("button", { name: "Resume" });
+  expect(resume).toHaveAttribute("title", "Resume");
+  expect(resume).toHaveClass("bg-forest", "size-11");
+  expect(within(resume).getByText("play_arrow")).toHaveAttribute("aria-hidden", "true");
+  resume.focus();
+  fireEvent.click(resume);
+  const pause = row("Parking").getByRole("button", { name: "Pause this period" });
+  expect(pause).toHaveFocus();
+  expect(pause).toHaveClass("bg-sand");
   expect(row("Parking").getByText("Rp500.000")).toBeVisible();
   expect(bills().getByText("1 of 2 paid")).toBeVisible();
+  expect(leftToPay()).toHaveTextContent(/^Rp500\.000$/);
+
+  const paid = row("Parking").getByRole("checkbox", { name: "Paid this period: Parking" });
+  fireEvent.click(paid);
+  expect(leftToPay()).toHaveTextContent(/^Rp0$/);
+  fireEvent.click(paid);
+  expect(leftToPay()).toHaveTextContent(/^Rp500\.000$/);
+
+  fireEvent.click(row("Parking").getByRole("button", { name: "Edit Parking" }));
+  fireEvent.input(bills().getByLabelText("Amount (Rp)"), { target: { value: "600000" } });
+  fireEvent.click(bills().getByRole("button", { name: "Save" }));
+  expect(leftToPay()).toHaveTextContent(/^Rp600\.000$/);
+  fireEvent.click(row("Parking").getByRole("button", { name: "Edit Parking" }));
+  fireEvent.click(bills().getByRole("button", { name: "Remove" }));
+  expect(leftToPay()).toHaveTextContent(/^Rp0$/);
   expect(vi.mocked(expenseData.getTransactions)).toHaveBeenCalledTimes(1);
 });
 
 it("reconciles yearly actuals with the table and keeps the monthly checklist on tab switches", async () => {
-  renderRoute();
+  const viewport = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", () => viewport);
+  renderRoute("/planner", true);
   const monthly = within(await screen.findByRole("region", { name: "Recurring bills" }));
+  const tabs = screen.getByRole("tablist", { name: "Planner view" });
+  expect(tabs.closest("header")).toBeInTheDocument();
+  const periodTrigger = (tabList: HTMLElement) =>
+    within(tabList.parentElement!.parentElement!.parentElement!).getByRole("button", { name: /Select date period/i });
+  expect(periodTrigger(tabs)).toHaveClass("h-7");
+  expect(periodTrigger(tabs).compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(screen.getByRole("main")).queryByRole("heading", { name: "Planner" })).toBeNull();
+  expect(screen.queryByText(/Plan how to split your monthly cash/)).toBeNull();
+  expect(screen.getByRole("region", { name: "Monthly cash flow" })).not.toHaveClass("border-t");
   fireEvent.click(monthly.getByText("Bill checklist"));
-  fireEvent.click(screen.getByRole("tab", { name: "Yearly" }));
-  const yearly = within(screen.getByRole("tabpanel", { name: "Yearly" }));
+  const monthlyTab = within(tabs).getByRole("tab", { name: "Monthly" });
+  monthlyTab.focus();
+  fireEvent.keyDown(monthlyTab, { key: "ArrowRight" });
+  const yearly = within(await screen.findByRole("tabpanel", { name: "Yearly" }));
   fireEvent.change(yearly.getByRole("combobox", { name: "Breakdown" }), { target: { value: "25-25" } });
   expect(yearly.getByText("26 Dec 2025 – 25 Dec 2026")).toBeVisible();
   const table = within(yearly.getByRole("table"));
@@ -1059,6 +1118,13 @@ it("reconciles yearly actuals with the table and keeps the monthly checklist on 
   expect(total.getByText(`Rp${allExpenses.toLocaleString("id-ID")}`)).toBeVisible();
   expect(yearly.getByText("Income versus expenses")).toBeVisible();
   expect(yearly.getByText("Net savings trend")).toBeVisible();
+
+  viewport.matches = true;
+  viewport.dispatchEvent(new Event("change"));
+  await waitFor(() => {
+    expect(periodTrigger(screen.getByRole("tablist", { name: "Planner view" }))).toHaveClass("h-9");
+  });
+  expect(screen.getByRole("tab", { name: "Yearly" })).toHaveAttribute("aria-selected", "true");
   fireEvent.click(screen.getByRole("tab", { name: "Monthly" }));
   expect(monthly.getByText("21 Nov 2026 – 20 Dec 2026")).toBeVisible();
   expect(monthly.getByRole("table")).toBeVisible();

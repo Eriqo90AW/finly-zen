@@ -1,5 +1,6 @@
 import { type ParentProps, createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
+import { TopBarPeriodSlotProvider } from "../../context/topBarPeriodSlot";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
 import { InsightsSidebar } from "../../features/intelligence";
@@ -9,7 +10,7 @@ import TransactionToastRegion from "../common/TransactionToastRegion";
 // Keep a map of pathnames to scroll positions
 const scrollPositions: Record<string, number> = {};
 
-const MainLayout = (props: ParentProps) => {
+const MainLayoutContent = (props: ParentProps) => {
   const location = useLocation();
   let mainRef: HTMLElement | undefined;
   const [sidebarOpen, setSidebarOpen] = createSignal(false);
@@ -104,4 +105,10 @@ const MainLayout = (props: ParentProps) => {
   );
 };
 
-export default MainLayout;
+export default function MainLayout(props: ParentProps) {
+  return (
+    <TopBarPeriodSlotProvider>
+      <MainLayoutContent>{props.children}</MainLayoutContent>
+    </TopBarPeriodSlotProvider>
+  );
+}

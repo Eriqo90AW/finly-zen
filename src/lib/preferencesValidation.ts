@@ -37,7 +37,7 @@ export const DatePeriodSchema = z.enum(["1-30", "21-20", "25-25"]);
 export const CurrencyViewSchema = z.enum(["IDR", "USD"]);
 
 export const DEFAULT_UI_PREFERENCES: UiPreferences = {
-  dailySpendTargetMode: "fixed-budget",
+  dailySpendTargetMode: "remaining-balance",
   portfolioAssetsSort: {
     by: "value",
     order: "desc",
@@ -95,7 +95,7 @@ function sanitizeDcfPresets(
 
 export const UiPreferencesSchema = z
   .object({
-    dailySpendTargetMode: z.enum(["fixed-budget", "remaining-balance"]).catch("fixed-budget").optional(),
+    dailySpendTargetMode: z.enum(["fixed-budget", "remaining-balance"]).catch(DEFAULT_UI_PREFERENCES.dailySpendTargetMode).optional(),
     portfolioAssetsSort: z
       .object({
         by: PortfolioAssetSortKeySchema.catch("value").optional(),

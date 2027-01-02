@@ -1,7 +1,9 @@
 import { A } from "@solidjs/router";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from "solid-js";
+import { Portal } from "solid-js/web";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { useAuth } from "../../../context/authContext";
+import { useTopBarPeriodSlot } from "../../../context/topBarPeriodSlot";
 import {
   benchmarkRows,
   benchmarkSymbols,
@@ -22,7 +24,7 @@ import {
   type Scenario,
   type ScenarioEdits,
 } from "../../../utils/planner";
-import { getEffectiveBill } from "../../../utils/plannerLedger";
+import { getEffectiveBill, isLedgerBillPaid } from "../../../utils/plannerLedger";
 import AnnualReturnCard from "../components/AnnualReturnCard";
 import MonthlySurplusCard from "../components/MonthlySurplusCard";
 import {
@@ -304,7 +306,7 @@ function PlannerScenario(props: {
     props.period.end === referencePeriod.end;
   const billPaid = (bill: RecurringBill) => {
     if (props.isLedgerCashFlow) {
-      return bill.source === "ledger" ? bill.checked : !!bill.paidByPeriod?.[periodKey()];
+      return isLedgerBillPaid(bill, periodKey());
     }
     return isReferencePeriod() ? bill.checked : !!bill.paidByPeriod?.[periodKey()];
   };
@@ -426,11 +428,7 @@ function PlannerScenario(props: {
   };
 
   return (
-    <div class="grid min-w-0 gap-5 pb-16 font-outfit">
-      <p class="text-sm leading-snug text-earth">
-        Plan how to split your monthly cash between savings and investments.
-      </p>
-
+    <div class="grid min-w-0 grid-cols-1 gap-5 pb-16 font-outfit">
       <Show when={storageError() && !editor()}>{storageWarning()}</Show>
       <Show when={!editor() && syncError()}>
         {(message) => (
@@ -477,7 +475,7 @@ function PlannerScenario(props: {
         <div class="grid min-w-0 items-center gap-6 xl:grid-cols-[minmax(0,1.28fr)_minmax(0,1fr)]">
           <section
             aria-labelledby="scenario-flow"
-            class={`${sectionClass} relative group/editor`}
+            class="relative group/editor grid min-w-0 grid-cols-1 content-start gap-4"
           >
             {editButton("cashFlow")}
             <header class="flex flex-wrap items-start justify-between gap-3 pr-10">
@@ -911,7 +909,7 @@ export function PlannerView(props: {
     <Show
       when={ready()}
       fallback={
-        <div class="grid min-w-0 gap-4 pt-2 font-outfit">
+        <div class="grid min-w-0 grid-cols-1 gap-4 pt-2 font-outfit">
           <Show
             when={errorSource()}
             fallback={
@@ -982,23 +980,30 @@ export function PlannerPage() {
 }
 
 function PlannerTabs(props: { userId: string }) {
+  const slot = useTopBarPeriodSlot();
   const [tab, setTab] = createSignal("monthly");
   const [yearlyOpened, setYearlyOpened] = createSignal(false);
+  const renderTabs = () => (
+    <TabsList aria-label="Planner view" class="flex h-7 shrink-0 rounded-lg p-0.5 lg:h-9 lg:rounded-xl lg:p-1">
+      <TabsTrigger value="monthly" class="h-full rounded-md px-2 py-0 text-[11px] lg:text-xs">Monthly</TabsTrigger>
+      <TabsTrigger value="yearly" class="h-full rounded-md px-2 py-0 text-[11px] lg:text-xs">Yearly</TabsTrigger>
+    </TabsList>
+  );
   return (
     <div class="w-full min-w-0 font-outfit">
-      <h1 class="mb-4 font-cormorant text-5xl font-bold leading-none text-forest lg:text-6xl">Planner</h1>
       <Tabs value={tab()} onChange={value => {
         setTab(value);
         if (value === "yearly") setYearlyOpened(true);
       }}>
-        <TabsList aria-label="Planner view" class="h-12">
-          <TabsTrigger value="monthly" class="min-h-10">Monthly</TabsTrigger>
-          <TabsTrigger value="yearly" class="min-h-10">Yearly</TabsTrigger>
-        </TabsList>
-        <TabsContent value="monthly" forceMount hidden={tab() !== "monthly"}>
+        {slot ? (
+          <Show when={slot.target()}>
+            {(target) => <Portal mount={target()}>{renderTabs()}</Portal>}
+          </Show>
+        ) : renderTabs()}
+        <TabsContent class="mt-0" value="monthly" forceMount hidden={tab() !== "monthly"}>
           <PlannerView userId={props.userId} readers={ledgerScenarioReaders} />
         </TabsContent>
-        <TabsContent value="yearly" forceMount hidden={tab() !== "yearly"}>
+        <TabsContent class="mt-0" value="yearly" forceMount hidden={tab() !== "yearly"}>
           <Show when={yearlyOpened()}><YearlyPlanner /></Show>
         </TabsContent>
       </Tabs>

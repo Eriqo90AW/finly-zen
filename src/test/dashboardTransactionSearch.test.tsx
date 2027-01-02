@@ -15,6 +15,10 @@ vi.mock("../lib/supabase", () => ({
   SUPABASE_ANON_KEY: "test-key",
 }));
 
+vi.mock("../context/authContext", () => ({
+  useAuth: () => ({ user: () => undefined }),
+}));
+
 vi.mock("solid-apexcharts", () => ({
   SolidApexCharts: (props: { series?: unknown; type?: string }) => (
     <div
@@ -583,18 +587,20 @@ describe("dashboard period budget", () => {
     setState("ui", { currentMonth: new Date(2026, 10, 1).toISOString(), datePeriod: "1-30" });
     setState("settings", "monthlyLimit", 10_000_000);
     const date = new Date(2026, 10, 21, 9).toISOString();
-    getTransactionsMock.mockReset().mockResolvedValue([
+    const rows = [
       tx({ id: "salary", date, amount: 4_500_000, type: "income", isRecurring: true }),
       tx({ id: "refund", date, amount: 100_000, type: "income" }),
       tx({ id: "lunch", date, amount: 200_000 }),
       tx({ id: "subscription", date, amount: 400_000, isRecurring: true }),
+      tx({ id: "previous-rent", name: "Rent", date: new Date(2026, 9, 25, 9).toISOString(), amount: 1_000_000, isRecurring: true }),
       tx({ id: "transfer-in", date, amount: 500_000, type: "income", category: "Internal" }),
       tx({ id: "transfer-out", date, amount: 500_000, category: "Internal" }),
-    ]);
+    ];
+    getTransactionsMock.mockReset().mockResolvedValue(rows);
     try {
       await initializeTransactions();
       render(() => <Dashboard />);
-      expect(screen.getByRole("button", { name: "Edit daily spend target" })).toHaveTextContent("Rp333.333");
+      expect(screen.getByRole("button", { name: "Edit daily spend target" })).toHaveTextContent("Rp400.000");
       expect(screen.getByRole("button", { name: /Budget:? Rp333/ })).toBeVisible();
       expect(screen.getByRole("button", { name: /Target budget Rp10/i })).toBeVisible();
       const series = screen.getAllByTestId("mock-apexchart").map(chart => chart.getAttribute("data-series"));
@@ -603,10 +609,15 @@ describe("dashboard period budget", () => {
 
       screen.getByRole("button", { name: "Edit daily spend target" }).focus();
       await user.keyboard("{ArrowRight}");
-      expect(screen.getByRole("button", { name: "Edit daily spend target" })).toHaveTextContent("Rp400.000");
+      expect(screen.getByRole("button", { name: "Edit daily spend target" })).toHaveTextContent("Rp840.000");
       expect(screen.getByRole("button", { name: /Budget:? Rp333/ })).toBeVisible();
 
+      getTransactionsMock.mockResolvedValue([
+        ...rows, tx({ id: "paid-rent", name: "Rent", date, amount: 1_000_000, isRecurring: true }),
+      ]);
+      await refreshTransactions();
       const card = screen.getByRole("button", { name: "Edit daily spend target" });
+      expect(card).toHaveTextContent("Rp840.000");
       card.focus();
       await user.keyboard("{Enter}");
       const input = screen.getByRole("textbox", { name: "Period amount (Rp)" });
@@ -621,6 +632,7 @@ describe("dashboard period budget", () => {
       await user.type(edit, "9000000");
       await user.click(screen.getByRole("button", { name: "Save budget" }));
       expect(state.settings.monthlyLimit).toBe(9_000_000);
+      expect(card).toHaveTextContent("Rp740.000");
       expect(screen.getByRole("button", { name: /Budget:? Rp300/ })).toBeVisible();
       setState("ui", "currentMonth", new Date(2026, 11, 1).toISOString());
       expect(screen.getByRole("button", { name: /Budget:? Rp290\.323/ })).toBeVisible();

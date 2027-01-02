@@ -10,7 +10,7 @@ import {
 } from "solid-js";
 import { state, toggleShowAllTime, setSelectedAccount } from "../../../store";
 import { HeroAccountSlide } from "./HeroAccountSlide";
-import { computeHeroAccountStats, deriveHeroAccounts } from "./heroCardHelpers";
+import { calculateDailyBudgetAllowance, computeHeroAccountStats, deriveHeroAccounts } from "./heroCardHelpers";
 import type { HeroCardProps } from "../../../types";
 
 export const HeroCard = (props: HeroCardProps) => {
@@ -74,6 +74,10 @@ export const HeroCard = (props: HeroCardProps) => {
   );
 
   const activeStats = createMemo(() => allStats()[activeIndex()] || allStats()[0]);
+  const recordedExpenses = createMemo(() => props.monthlyTransactions.reduce(
+    (total, tx) => tx.type === "expense" ? total + tx.amount : total,
+    0,
+  ));
 
   const hasSpendTarget = () => activeStats().dailySpendToZero !== null;
 
@@ -234,7 +238,12 @@ export const HeroCard = (props: HeroCardProps) => {
             {(stats, index) => (
               <HeroAccountSlide
                 stats={stats}
-                fixedDailyRate={props.fixedDailyRate}
+                fixedDailyRate={calculateDailyBudgetAllowance(
+                  props.periodBudget,
+                  recordedExpenses(),
+                  props.recurringBillReserve,
+                  stats.remainingDays,
+                )}
                 onEditBudget={props.onEditBudget}
                 displayValue={index() === activeIndex() ? displayTotal() : stats.net}
                 showAllTime={state.ui.showAllTime}

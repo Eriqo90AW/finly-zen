@@ -76,6 +76,9 @@ const inlineInput =
 const inlineButton =
   "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg px-2.5 py-1.5 text-xs font-semibold text-forest hover:bg-sage disabled:cursor-default disabled:opacity-50 " +
   editorFocus;
+const rowActionButton =
+  "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-current/15 disabled:cursor-default disabled:opacity-50 " +
+  editorFocus;
 
 function parseWholeRupiah(raw: string): { value?: number; error?: string } {
   const trimmed = raw.trim().replace(/^Rp\s*/i, "");
@@ -176,15 +179,19 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       .map((bill) => bill.id);
   });
 
-  const paidBills = () => props.bills.filter((bill) => props.effectiveBill(bill).status !== "unpaid").length;
   const billTotals = createMemo(() => {
     let eligible = 0;
     let ineligible = 0;
+    let paidCount = 0;
+    let remaining = 0;
     for (const bill of props.bills) {
-      if (bill.cardEligible) eligible += props.effectiveBill(bill).amount;
-      else ineligible += props.effectiveBill(bill).amount;
+      const { status, amount } = props.effectiveBill(bill);
+      if (bill.cardEligible) eligible += amount;
+      else ineligible += amount;
+      if (status === "unpaid") remaining += amount;
+      else paidCount += 1;
     }
-    return { eligible, ineligible, total: eligible + ineligible };
+    return { eligible, ineligible, total: eligible + ineligible, paidCount, remaining };
   });
 
   const focusId = (id: string) =>
@@ -362,7 +369,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
           <div class="grid gap-1.5">
             <Show
               when={!draft().isSynced}
-              fallback={<span class="block py-2 font-semibold text-forest">{draft().label}</span>}
+              fallback={<span class="block py-2 font-semibold whitespace-nowrap text-forest">{draft().label}</span>}
             >
               <div>
                 <input
@@ -607,7 +614,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
       <Show when={review()} keyed>
         {request => <RecurringMatchDialog userId={props.userId} removeName={request.removeName} onClose={closeReview} />}
       </Show>
-      <dl class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+      <dl class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <div class="min-w-0 rounded-lg border border-forest/10 bg-sage px-3 py-2 text-forest">
           <dt>Card eligible</dt>
           <dd class="wrap-anywhere text-base font-semibold tabular-nums">
@@ -620,10 +627,16 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
             {currency(billTotals().ineligible)}
           </dd>
         </div>
-        <div class="col-span-2 min-w-0 rounded-lg border border-[#365375]/15 bg-[#e8eff7] px-3 py-2 text-[#294461] sm:col-span-1">
+        <div class="min-w-0 rounded-lg border border-[#365375]/15 bg-[#e8eff7] px-3 py-2 text-[#294461]">
           <dt>Total bills</dt>
           <dd class="wrap-anywhere text-base font-semibold tabular-nums">
             {currency(billTotals().total)}
+          </dd>
+        </div>
+        <div class="min-w-0 rounded-lg border border-terracotta/25 bg-terracotta/10 px-3 py-2 text-terracotta-dark">
+          <dt>Left to pay</dt>
+          <dd class="wrap-anywhere text-base font-semibold tabular-nums">
+            {currency(billTotals().remaining)}
           </dd>
         </div>
       </dl>
@@ -638,7 +651,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
         >
           <span>Bill checklist</span>
           <span class="ml-auto rounded-full bg-sage px-2.5 py-1 text-xs">
-            {paidBills()} of {props.bills.length} paid
+            {billTotals().paidCount} of {props.bills.length} paid
           </span>
           <span
             aria-hidden="true"
@@ -656,7 +669,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
           </p>
         </Show>
         <div
-          class={`relative overflow-x-auto rounded-b-xl border-t border-forest/15 ${focusClass}`}
+          class={`relative min-w-0 overflow-x-auto rounded-b-xl border-t border-forest/15 ${focusClass}`}
           tabindex={0}
           role="region"
           aria-label="Bill checklist table"
@@ -679,7 +692,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                         }
                         class="border-b border-forest/15"
                         classList={{
-                          "sticky left-0 z-10 w-36 border-r sm:w-48": column === "name",
+                          "min-w-48 border-r sm:sticky sm:left-0 sm:z-10 sm:w-48": column === "name",
                           "bg-sage": column !== "status",
                           "bg-forest text-white": column === "status",
                         }}
@@ -714,7 +727,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                 </For>
                 <th
                   scope="col"
-                  class="border-b border-forest/15 bg-sage px-4 py-3 text-right text-sm font-semibold"
+                  class="w-px border-b border-forest/15 bg-sage px-2 py-3 text-right text-sm font-semibold"
                 >
                   Actions
                 </th>
@@ -740,6 +753,11 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
               >
                 {(id) => {
                   const bill = () => props.bills.find((item) => item.id === id);
+                  const billStatus = () => {
+                    const item = bill();
+                    return item && props.effectiveBill(item).status;
+                  };
+                  const pauseActionLabel = () => billStatus() === "paused" ? "Resume" : "Pause this period";
                   const activeDraft = () => {
                     const current = editing();
                     return current && !current.isNew && current.id === id ? current : undefined;
@@ -754,11 +772,11 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                               <th
                                 scope="row"
                                 aria-label={item().label}
-                                class="sticky left-0 z-10 max-w-44 wrap-anywhere border-b border-r border-forest/15 bg-white px-4 py-3 text-left font-semibold text-forest group-hover:bg-page-bg"
+                                class="border-b border-r border-forest/15 bg-white px-4 py-3 text-left font-semibold whitespace-nowrap text-forest group-hover:bg-page-bg sm:sticky sm:left-0 sm:z-10"
                               >
                                 <span class="block">{item().label}</span>
                                 <Show when={item().note}>
-                                  <span class="mt-0.5 block text-xs font-normal text-earth">
+                                  <span class="mt-0.5 block max-w-48 text-xs font-normal wrap-anywhere whitespace-normal text-earth">
                                     {item().note}
                                   </span>
                                 </Show>
@@ -808,7 +826,7 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                                   {item().cardEligible ? "Card" : "Cash"}
                                 </button>
                               </td>
-                              <td class="border-b border-forest/15 bg-sage/50 px-4 py-2 group-hover:bg-sage">
+                              <td class="whitespace-nowrap border-b border-forest/15 bg-sage/50 px-4 py-2 group-hover:bg-sage">
                                 <Show
                                   when={item().source !== "ledger" && props.effectiveBill(item()).status !== "paused"}
                                   fallback={
@@ -850,40 +868,53 @@ export default function RecurringBillsSection(props: RecurringBillsSectionProps)
                                   </label>
                                 </Show>
                               </td>
-                              <td class="border-b border-forest/15 px-3 py-2 text-right group-hover:bg-page-bg">
-                                <button
-                                  id={`bill-edit-${item().id}`}
-                                  type="button"
-                                  aria-label={`Edit ${item().label}`}
-                                  class={inlineButton}
-                                  disabled={!!editing()}
-                                  onClick={() => startEdit(item())}
-                                >
-                                  Edit
-                                </button>
-                                <Show when={item().source === "ledger"}>
+                              <td class="border-b border-forest/15 px-2 py-2 group-hover:bg-page-bg">
+                                <div class="flex justify-end gap-1">
                                   <button
+                                    id={`bill-edit-${item().id}`}
                                     type="button"
-                                    class={inlineButton}
+                                    aria-label={`Edit ${item().label}`}
+                                    title={`Edit ${item().label}`}
+                                    class={`${rowActionButton} bg-sage text-forest hover:bg-forest/15`}
                                     disabled={!!editing()}
-                                    onClick={event => {
-                                      reviewTrigger = event.currentTarget;
-                                      setReview({ removeName: item().label });
-                                    }}
+                                    onClick={() => startEdit(item())}
                                   >
-                                    Remove recurring bill
+                                    <span aria-hidden="true" class="material-icons !text-xl">edit</span>
                                   </button>
-                                </Show>
-                                <Show when={props.effectiveBill(item()).status !== "paid"}>
-                                  <button
-                                    type="button"
-                                    class={inlineButton}
-                                    disabled={!!editing()}
-                                    onClick={() => setStorageError(!props.onTogglePause(item()))}
-                                  >
-                                    {props.effectiveBill(item()).status === "paused" ? "Resume" : "Pause this period"}
-                                  </button>
-                                </Show>
+                                  <Show when={item().source === "ledger"}>
+                                    <button
+                                      type="button"
+                                      aria-label="Remove recurring bill"
+                                      title="Remove recurring bill"
+                                      class={`${rowActionButton} bg-terracotta/15 text-terracotta-dark hover:bg-terracotta/25`}
+                                      disabled={!!editing()}
+                                      onClick={event => {
+                                        reviewTrigger = event.currentTarget;
+                                        setReview({ removeName: item().label });
+                                      }}
+                                    >
+                                      <span aria-hidden="true" class="material-icons !text-xl">delete_outline</span>
+                                    </button>
+                                  </Show>
+                                  <Show when={billStatus() !== "paid"}>
+                                    <button
+                                      type="button"
+                                      aria-label={pauseActionLabel()}
+                                      title={pauseActionLabel()}
+                                      class={rowActionButton}
+                                      classList={{
+                                        "bg-forest text-white hover:bg-mid-green": billStatus() === "paused",
+                                        "bg-sand text-cedar-dark hover:bg-ochre/20": billStatus() === "unpaid",
+                                      }}
+                                      disabled={!!editing()}
+                                      onClick={() => setStorageError(!props.onTogglePause(item()))}
+                                    >
+                                      <span aria-hidden="true" class="material-icons !text-xl">
+                                        {billStatus() === "paused" ? "play_arrow" : "pause"}
+                                      </span>
+                                    </button>
+                                  </Show>
+                                </div>
                               </td>
                             </tr>
                           }
