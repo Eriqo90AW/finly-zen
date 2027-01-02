@@ -1,4 +1,4 @@
-import { createSignal, For } from "solid-js";
+import { For } from "solid-js";
 import { preferencesState, updateUserPreferences } from "../../../store/preferencesStore";
 import type { DailySpendTargetMode } from "../../../types/preferences";
 import { formatRupiah } from "../../../utils/format";
@@ -18,9 +18,9 @@ export function DailySpendTarget(props: {
   onEditBudget: (trigger: HTMLButtonElement) => void;
 }) {
   const mode = () => preferencesState.prefs.uiPrefs.dailySpendTargetMode;
-  const [dragOffset, setDragOffset] = createSignal(0);
-  const [dragging, setDragging] = createSignal(false);
+  const activeRate = () => mode() === "fixed-budget" ? props.fixedRate : props.remainingRate;
   let gesture: { id: number; x: number; y: number } | undefined;
+  let dragging = false;
   let suppressClick = false;
 
   const currentModeLabel = () => modes.find(item => item.value === mode())?.label ?? modes[0].label;
@@ -32,28 +32,24 @@ export function DailySpendTarget(props: {
   function startGesture(event: PointerEvent) {
     if (!event.isPrimary || event.button !== 0) return;
     gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    dragging = false;
     suppressClick = false;
 
     // Keep the original target so browser clicks still reach the edit and dot controls.
     if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId);
   }
 
-  function moveGesture(event: PointerEvent & { currentTarget: HTMLElement }) {
-    if (gesture?.id !== event.pointerId) return;
+  function moveGesture(event: PointerEvent) {
+    if (gesture?.id !== event.pointerId || dragging) return;
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
-    if (!dragging()) {
-      if (Math.abs(dy) >= DRAG_SLOP && Math.abs(dy) >= Math.abs(dx)) {
-        gesture = undefined;
-        return;
-      }
-      if (Math.abs(dx) < DRAG_SLOP) return;
-      setDragging(true);
-      suppressClick = true;
+    if (Math.abs(dy) >= DRAG_SLOP && Math.abs(dy) >= Math.abs(dx)) {
+      gesture = undefined;
+      return;
     }
-    const towardOtherMode = mode() === "fixed-budget" ? dx < 0 : dx > 0;
-    const width = event.currentTarget.clientWidth;
-    setDragOffset(towardOtherMode ? Math.max(-width, Math.min(width, dx)) : 0);
+    if (Math.abs(dx) < DRAG_SLOP) return;
+    dragging = true;
+    suppressClick = true;
   }
 
   function finishGesture(event: PointerEvent) {
@@ -61,14 +57,13 @@ export function DailySpendTarget(props: {
     if (event.type === "pointerup") {
       const dx = event.clientX - gesture.x;
       const dy = event.clientY - gesture.y;
-      if (Math.abs(dx) >= SWIPE_DISTANCE && (dragging() || Math.abs(dx) > Math.abs(dy))) {
+      if (Math.abs(dx) >= SWIPE_DISTANCE && (dragging || Math.abs(dx) > Math.abs(dy))) {
         suppressClick = true;
         chooseMode(dx < 0 ? "remaining-balance" : "fixed-budget");
       }
     }
     gesture = undefined;
-    setDragging(false);
-    setDragOffset(0);
+    dragging = false;
   }
 
   return (
@@ -99,24 +94,9 @@ export function DailySpendTarget(props: {
         <span class="block text-[10px] font-bold uppercase tracking-wider text-forest/75 sm:text-sage/85">
           Daily Spend Target
         </span>
-        <span class="block overflow-clip">
-          <span
-            class="flex w-full"
-            classList={{ "motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out": !dragging() }}
-            style={{ transform: `translateX(calc(${mode() === "fixed-budget" ? "0%" : "-100%"} + ${dragOffset()}px))` }}
-          >
-            <For each={modes}>
-              {item => (
-                <span
-                  class="w-full shrink-0 wrap-anywhere font-outfit text-xl font-bold leading-tight text-forest tabular-nums sm:text-white"
-                  aria-hidden={mode() !== item.value}
-                >
-                  {formatRupiah(item.value === "fixed-budget" ? props.fixedRate : props.remainingRate)}
-                  <span class="whitespace-nowrap text-xs font-medium text-forest/75 sm:text-sage/80"> /day</span>
-                </span>
-              )}
-            </For>
-          </span>
+        <span class="block wrap-anywhere font-outfit text-xl font-bold leading-tight text-forest tabular-nums sm:text-white">
+          {formatRupiah(activeRate())}
+          <span class="whitespace-nowrap text-xs font-medium text-forest/75 sm:text-sage/80"> /day</span>
         </span>
       </button>
       <span class="col-start-2 row-start-1 whitespace-nowrap rounded-full bg-forest/10 px-2 py-1 font-outfit text-[11px] font-semibold text-forest tabular-nums sm:bg-white/15 sm:text-cream">

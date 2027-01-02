@@ -594,7 +594,7 @@ describe("dashboard period budget", () => {
     try {
       await initializeTransactions();
       render(() => <Dashboard />);
-      expect(screen.getByRole("region", { name: "Daily Spend Target" }).querySelector('[aria-hidden="false"]')).toHaveTextContent("Rp333.333");
+      expect(screen.getByRole("button", { name: "Edit daily spend target" })).toHaveTextContent("Rp333.333");
       expect(screen.getByRole("button", { name: /Budget:? Rp333/ })).toBeVisible();
       expect(screen.getByRole("button", { name: /Target budget Rp10/i })).toBeVisible();
       const series = screen.getAllByTestId("mock-apexchart").map(chart => chart.getAttribute("data-series"));
@@ -603,7 +603,7 @@ describe("dashboard period budget", () => {
 
       screen.getByRole("button", { name: "Edit daily spend target" }).focus();
       await user.keyboard("{ArrowRight}");
-      expect(screen.getByRole("region", { name: "Daily Spend Target" }).querySelector('[aria-hidden="false"]')).toHaveTextContent("Rp400.000");
+      expect(screen.getByRole("button", { name: "Edit daily spend target" })).toHaveTextContent("Rp400.000");
       expect(screen.getByRole("button", { name: /Budget:? Rp333/ })).toBeVisible();
 
       const card = screen.getByRole("button", { name: "Edit daily spend target" });

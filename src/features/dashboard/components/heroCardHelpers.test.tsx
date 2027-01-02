@@ -220,6 +220,7 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
 
     expect(screen.getByText("Daily Spend Target")).toBeTruthy();
     expect(screen.getByText(formatRupiah(333_333))).toBeTruthy();
+    expect(screen.queryByText(formatRupiah(422_249))).toBeNull();
     const card = screen.getByRole("region", { name: "Daily Spend Target" });
     expect(card.querySelector(".material-icons")).toBeNull();
     expect(screen.getByText("Fixed Budget")).toBeVisible();
@@ -231,11 +232,12 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     expect(screen.getByText("Remaining Balance")).toBeVisible();
     expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
     expect(screen.getByRole("button", { name: "Fixed Budget", pressed: false })).toBeVisible();
-    expect(card.querySelector('[aria-hidden="false"]')).toHaveTextContent(formatRupiah(422_249));
+    expect(screen.getByText(formatRupiah(422_249))).toBeVisible();
+    expect(screen.queryByText(formatRupiah(333_333))).toBeNull();
     expect(screen.getByText("22 days left")).toBeTruthy();
   });
 
-  it("follows a horizontal drag and switches both ways without opening the editor", () => {
+  it("switches both ways on horizontal swipes without opening the editor", () => {
     const edit = vi.fn();
     render(() => (
       <HeroAccountSlide
