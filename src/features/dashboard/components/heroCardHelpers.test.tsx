@@ -221,9 +221,16 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     expect(screen.getByText("Daily Spend Target")).toBeTruthy();
     expect(screen.getByText(formatRupiah(333_333))).toBeTruthy();
     const card = screen.getByRole("region", { name: "Daily Spend Target" });
+    expect(card.querySelector(".material-icons")).toBeNull();
+    expect(screen.getByText("Fixed Budget")).toBeVisible();
     expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: false })).toBeVisible();
+    const modeGroup = screen.getByRole("group", { name: "Daily spend target mode" });
+    expect(modeGroup.querySelectorAll("button")).toHaveLength(2);
     fireEvent.keyDown(screen.getByRole("button", { name: "Edit daily spend target" }), { key: "ArrowRight" });
+    expect(screen.getByText("Remaining Balance")).toBeVisible();
     expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: false })).toBeVisible();
     expect(card.querySelector('[aria-hidden="false"]')).toHaveTextContent(formatRupiah(422_249));
     expect(screen.getByText("22 days left")).toBeTruthy();
   });
@@ -259,6 +266,57 @@ describe("HeroAccountSlide daily spend-to-zero readout", () => {
     expect(edit).not.toHaveBeenCalled();
     fireEvent.pointerDown(trigger, { ...pointer, clientX: 50, clientY: 20 });
     fireEvent.pointerUp(trigger, { ...pointer, clientX: 50, clientY: 20 });
+    fireEvent.click(trigger, { detail: 1 });
+    expect(edit).toHaveBeenCalledOnce();
+  });
+
+  it("accepts shorter horizontal gestures from both the days badge and the card padding", () => {
+    const edit = vi.fn();
+    render(() => (
+      <HeroAccountSlide
+        {...targetProps}
+        onEditBudget={edit}
+        stats={baseStats}
+        displayValue={baseStats.net}
+        showAllTime={false}
+      />
+    ));
+    const badge = screen.getByText("22 days left");
+    const surface = screen.getByRole("region", { name: "Daily Spend Target" });
+    const pointer = { pointerId: 1, isPrimary: true, button: 0, clientY: 25 };
+
+    fireEvent.pointerDown(badge, { ...pointer, pointerType: "touch", clientX: 100 });
+    fireEvent.pointerUp(badge, { ...pointer, pointerType: "touch", clientX: 72 });
+    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
+
+    fireEvent.pointerDown(surface, { ...pointer, pointerType: "mouse", clientX: 10 });
+    fireEvent.pointerMove(surface, { ...pointer, pointerType: "mouse", clientX: 18 });
+    fireEvent.pointerUp(surface, { ...pointer, pointerType: "mouse", clientX: 39 });
+    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+    expect(edit).not.toHaveBeenCalled();
+  });
+
+  it("switches modes from the dot controls and preserves the plain edit trigger", () => {
+    const edit = vi.fn();
+    render(() => (
+      <HeroAccountSlide
+        {...targetProps}
+        onEditBudget={edit}
+        stats={baseStats}
+        displayValue={baseStats.net}
+        showAllTime={false}
+      />
+    ));
+
+    const trigger = screen.getByRole("button", { name: "Edit daily spend target" });
+    expect(trigger).not.toHaveTextContent("edit");
+    fireEvent.click(screen.getByRole("button", { name: "Remaining Balance" }), { detail: 1 });
+    expect(screen.getByText("Remaining Balance")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Remaining Balance", pressed: true })).toBeVisible();
+    fireEvent.keyDown(trigger, { key: "ArrowLeft" });
+    expect(screen.getByText("Fixed Budget")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Fixed Budget", pressed: true })).toBeVisible();
+    expect(edit).not.toHaveBeenCalled();
     fireEvent.click(trigger, { detail: 1 });
     expect(edit).toHaveBeenCalledOnce();
   });

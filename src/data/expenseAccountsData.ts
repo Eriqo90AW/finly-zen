@@ -13,6 +13,7 @@ const STANDARD_STARTER_CATEGORIES = [
   { name: "Health & Wellness", icon: "favorite", color: "#a78bfa" },
   { name: "Salary", icon: "payments", color: "#10b981" },
   { name: "Debt", icon: "swap_horiz", color: "#80631d" },
+  { name: "Internal", icon: "swap_horiz", color: "#2c5364" },
 ];
 
 export async function getCategories(): Promise<Category[]> {
@@ -138,7 +139,13 @@ export async function createDefaultUserData(
 
   // 2. Insert starter categories
   const categoriesToInsert = STANDARD_STARTER_CATEGORIES.filter((cat) => {
-    if (cat.name === "Debt" || cat.name === "Salary") return true;
+    if (
+      cat.name === "Debt" ||
+      cat.name === "Salary" ||
+      cat.name === "Internal"
+    ) {
+      return true;
+    }
     if (!selectedCategoryNames || selectedCategoryNames.length === 0) {
       return true;
     }

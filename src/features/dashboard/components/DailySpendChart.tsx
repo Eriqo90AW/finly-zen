@@ -3,7 +3,7 @@ import { SolidApexCharts } from "solid-apexcharts";
 import type { ApexOptions, YAxisAnnotations } from "apexcharts";
 import { state } from "../../../store";
 import { Tooltip } from "../../../components/modules/Tooltip";
-import { isSpendingTransfer } from "../../../utils/transferUtils";
+import { isTransferTransaction } from "../../../utils/transferUtils";
 import { getDateRange } from "../../../utils/date";
 import { formatRupiah, formatRupiahShort } from "../../../utils/format";
 import type { DailySpendChartProps } from "../../../types";
@@ -57,7 +57,7 @@ export const DailySpendChart = (props: DailySpendChartProps) => {
       });
 
       const amount = dayTransactions.reduce((acc, t) => {
-        if (t.isRecurring || isSpendingTransfer(t)) return acc;
+        if (t.isRecurring || isTransferTransaction(t)) return acc;
         if (t.type === "expense") return acc + t.amount;
         if (t.type === "income") return acc - t.amount;
         return acc;

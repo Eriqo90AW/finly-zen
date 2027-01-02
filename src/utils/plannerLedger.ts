@@ -1,7 +1,7 @@
 import type { Transaction } from "../types";
 import { getLocalYmd, isDateInRange, localDateFromYmd } from "./date";
 import type { CashFlowPlan, MoneyLine, RecurringBill } from "./planner";
-import { isSpendingTransfer, isTransferTransaction } from "./transferUtils";
+import { isTransferTransaction } from "./transferUtils";
 
 export type LedgerCashFlowDefaults = Pick<
   CashFlowPlan,
@@ -84,7 +84,7 @@ export function deriveLedgerRecurringBills(
 ): RecurringBill[] {
   const groups = new Map<string, Transaction[]>();
   for (const tx of nonTransferTransactions) {
-    if (tx.type !== "expense" || !tx.isRecurring || isSpendingTransfer(tx)) continue;
+    if (tx.type !== "expense" || !tx.isRecurring || isTransferTransaction(tx)) continue;
     const key = normalizeBillKey(tx.name, tx.category);
     const list = groups.get(key);
     if (list) list.push(tx);

@@ -1,5 +1,5 @@
 import { countCalendarDays, getDateRange, isDateInRange } from "../../../utils/date";
-import { isSpendingTransfer, isTransferTransaction } from "../../../utils/transferUtils";
+import { isTransferTransaction } from "../../../utils/transferUtils";
 import type { DatePeriod, Transaction } from "../../../types";
 
 export interface HeroAccountEntry {
@@ -51,13 +51,17 @@ export const computeHeroAccountStats = (
   now: Date = new Date(),
 ): HeroAccountStats[] => {
   const { start, end } = getDateRange(currentMonth, datePeriod);
+  const activePeriod = now >= start && now <= end;
+  const balanceEnd = activePeriod
+    ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
+    : end;
   const dataSource = showAllTime
     ? allTransactions
-    : (allTransactions || []).filter((t) => isDateInRange(t.date, start, end));
+    : (allTransactions || []).filter((t) => isDateInRange(t.date, start, balanceEnd));
   const msPerDay = 1000 * 60 * 60 * 24;
 
   let monthlyDivisor: number;
-  if (now >= start && now <= end) {
+  if (activePeriod) {
     monthlyDivisor = Math.ceil(
       Math.abs(now.getTime() - start.getTime()) / msPerDay,
     );
@@ -85,9 +89,6 @@ export const computeHeroAccountStats = (
   });
 
   for (const t of dataSource) {
-    const isTransfer = isTransferTransaction(t);
-    if (!showAllTime && isTransfer) continue;
-
     const amount = t.amount || 0;
     const type = t.type;
     const accName = t.accountName;
@@ -109,7 +110,7 @@ export const computeHeroAccountStats = (
     }
 
     const all = statsMap.get("All Accounts");
-    if (all && (showAllTime || !isSpendingTransfer(t))) {
+    if (all && (showAllTime || !isTransferTransaction(t))) {
       if (type === "income") all.income += amount;
       else if (type === "expense") {
         all.expenses += amount;

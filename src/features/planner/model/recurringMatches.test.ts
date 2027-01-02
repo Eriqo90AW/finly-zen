@@ -18,13 +18,14 @@ it("groups exact normalized names across accounts and lists keyword suggestions 
     row("e", { name: "Spotify" }),
     row("f", { category: "Debt" }),
     row("g", { category: "Transfer" }),
+    row("internal", { category: "Internal" }),
     row("h", { type: "income" }),
     row("i", { date: "2099-12-31T23:59:59Z" }),
   ];
   expect(findRecurringMatches(rows, "Netflix", "").map(g => [g.exact, g.rows.map(row => row.id), g.total]))
-    .toEqual([[true, ["a", "b"], 150], [false, ["c"], 75], [false, ["d"], 75]]);
+    .toEqual([[true, ["a", "b", "f", "g"], 300], [false, ["c"], 75], [false, ["d"], 75]]);
   expect(findRecurringMatches(rows, "Netflix", "SUBSCRIPTION").flatMap(g => g.rows.map(row => row.id)))
-    .toEqual(["a", "b", "d"]);
+    .toEqual(["a", "b", "f", "g", "d"]);
   expect(findRecurringMatches(rows, "Netflix Subscription", "", true).flatMap(g => g.rows.map(row => row.id)))
     .toEqual(["d"]);
 });

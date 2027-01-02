@@ -507,7 +507,7 @@ describe("Dashboard transaction search", () => {
       .getAllByTestId("mock-apexchart")
       .map((el) => el.getAttribute("data-series"));
 
-    // Legacy debt recurring transfers remain excluded even when matching query
+    // Recurring Debt appears in transaction search like other expenses
     const searchInput = within(recentCard).getByLabelText("Search transactions") as HTMLInputElement;
     fireEvent.input(searchInput, { target: { value: "groceries" } });
 
@@ -515,7 +515,7 @@ describe("Dashboard transaction search", () => {
     expect(within(recentCard).getByText("Mandiri Groceries")).toBeVisible();
     expect(within(recentCard).queryByText("October Groceries")).toBeNull();
     expect(within(recentCard).queryByText("Late Oct Groceries")).toBeNull();
-    expect(within(recentCard).queryByText("Transfer Groceries")).toBeNull();
+    expect(within(recentCard).getByText("Transfer Groceries")).toBeVisible();
 
     // Typing triggers zero extra fetches and leaves summaries/charts unchanged
     expect(getTransactionsMock).toHaveBeenCalledTimes(initialFetchCount);
@@ -588,8 +588,8 @@ describe("dashboard period budget", () => {
       tx({ id: "refund", date, amount: 100_000, type: "income" }),
       tx({ id: "lunch", date, amount: 200_000 }),
       tx({ id: "subscription", date, amount: 400_000, isRecurring: true }),
-      tx({ id: "transfer-in", date, amount: 500_000, type: "income", category: "Transfer" }),
-      tx({ id: "transfer-out", date, amount: 500_000, category: "Transfer" }),
+      tx({ id: "transfer-in", date, amount: 500_000, type: "income", category: "Internal" }),
+      tx({ id: "transfer-out", date, amount: 500_000, category: "Internal" }),
     ]);
     try {
       await initializeTransactions();
@@ -601,7 +601,8 @@ describe("dashboard period budget", () => {
       expect(series.some(value => value?.includes('"name":"Spent","data":[0,0,0,0,0,0,100000]'))).toBe(true);
       expect(series.some(value => value?.includes('"name":"Actual","type":"area"') && value.includes("600000"))).toBe(true);
 
-      await user.click(screen.getByRole("button", { name: "Remaining Balance" }));
+      screen.getByRole("button", { name: "Edit daily spend target" }).focus();
+      await user.keyboard("{ArrowRight}");
       expect(screen.getByRole("region", { name: "Daily Spend Target" }).querySelector('[aria-hidden="false"]')).toHaveTextContent("Rp400.000");
       expect(screen.getByRole("button", { name: /Budget:? Rp333/ })).toBeVisible();
 

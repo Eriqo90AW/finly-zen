@@ -41,9 +41,9 @@ describe("Category targets header total", () => {
       />
     ));
 
-    // Food 2.4jt + Transport 800rb + Shopping default 1.2jt. Debt is hidden.
+    // Food 2.4jt + Transport 800rb + Shopping default 1.2jt + Debt 9jt.
     expect(screen.queryByText("Click target to edit")).toBeNull();
-    expect(screen.getByText(formatRupiah(4_400_000))).toBeTruthy();
+    expect(screen.getByText(formatRupiah(13_400_000))).toBeTruthy();
   });
 
   it("sorts Category Targets by highest spent first, then highest target, then name", () => {

@@ -1,10 +1,8 @@
 import type { Account, DatePeriod, Transaction } from "../types";
 import { getDateRange, isDateInRange } from "./date";
-import { isTransferTransaction } from "./transferUtils";
 
 /**
- * Computes each account's net balance (income - expenses, excluding transfers)
- * for the selected month and date period, matching Dashboard HeroCard period math.
+ * Computes each account's income minus expenses across the selected period.
  */
 export function computePeriodAccountBalances(
   accounts: Account[],
@@ -23,7 +21,6 @@ export function computePeriodAccountBalances(
 
   for (const t of transactions) {
     if (!isDateInRange(t.date, start, end)) continue;
-    if (isTransferTransaction(t)) continue;
 
     let targetId =
       t.accountId && balances.has(t.accountId) ? t.accountId : undefined;

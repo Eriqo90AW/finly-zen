@@ -3,6 +3,9 @@ import { preferencesState, updateUserPreferences } from "../../../store/preferen
 import type { DailySpendTargetMode } from "../../../types/preferences";
 import { formatRupiah } from "../../../utils/format";
 
+const DRAG_SLOP = 6;
+const SWIPE_DISTANCE = 24;
+
 const modes = [
   { value: "fixed-budget", label: "Fixed Budget" },
   { value: "remaining-balance", label: "Remaining Balance" },
@@ -20,6 +23,8 @@ export function DailySpendTarget(props: {
   let gesture: { id: number; x: number; y: number } | undefined;
   let suppressClick = false;
 
+  const currentModeLabel = () => modes.find(item => item.value === mode())?.label ?? modes[0].label;
+
   function chooseMode(value: DailySpendTargetMode) {
     if (mode() !== value) updateUserPreferences({ uiPrefs: { dailySpendTargetMode: value } });
   }
@@ -28,6 +33,9 @@ export function DailySpendTarget(props: {
     if (!event.isPrimary || event.button !== 0) return;
     gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
     suppressClick = false;
+
+    // Keep the original target so browser clicks still reach the edit and dot controls.
+    if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId);
   }
 
   function moveGesture(event: PointerEvent & { currentTarget: HTMLElement }) {
@@ -35,12 +43,11 @@ export function DailySpendTarget(props: {
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
     if (!dragging()) {
-      if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) {
+      if (Math.abs(dy) >= DRAG_SLOP && Math.abs(dy) >= Math.abs(dx)) {
         gesture = undefined;
         return;
       }
-      if (Math.abs(dx) < 8) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
+      if (Math.abs(dx) < DRAG_SLOP) return;
       setDragging(true);
       suppressClick = true;
     }
@@ -51,9 +58,13 @@ export function DailySpendTarget(props: {
 
   function finishGesture(event: PointerEvent) {
     if (gesture?.id !== event.pointerId) return;
-    if (event.type === "pointerup" && dragging()) {
+    if (event.type === "pointerup") {
       const dx = event.clientX - gesture.x;
-      if (Math.abs(dx) >= 36) chooseMode(dx < 0 ? "remaining-balance" : "fixed-budget");
+      const dy = event.clientY - gesture.y;
+      if (Math.abs(dx) >= SWIPE_DISTANCE && (dragging() || Math.abs(dx) > Math.abs(dy))) {
+        suppressClick = true;
+        chooseMode(dx < 0 ? "remaining-balance" : "fixed-budget");
+      }
     }
     gesture = undefined;
     setDragging(false);
@@ -75,7 +86,7 @@ export function DailySpendTarget(props: {
         type="button"
         aria-haspopup="dialog"
         aria-label="Edit daily spend target"
-        class="col-start-1 row-start-1 min-h-11 min-w-0 cursor-pointer rounded text-left focus-visible:ring-2 focus-visible:ring-spring"
+        class="col-start-1 row-start-1 min-h-11 min-w-0 cursor-pointer rounded text-left text-forest focus-visible:ring-2 focus-visible:ring-spring"
         onClick={event => {
           if (!suppressClick || event.detail === 0) props.onEditBudget(event.currentTarget);
         }}
@@ -86,9 +97,9 @@ export function DailySpendTarget(props: {
         }}
       >
         <span class="block text-[10px] font-bold uppercase tracking-wider text-forest/75 sm:text-sage/85">
-          Daily Spend Target <span aria-hidden="true" class="material-icons !text-xs align-middle">edit</span>
+          Daily Spend Target
         </span>
-        <span class="block overflow-hidden">
+        <span class="block overflow-clip">
           <span
             class="flex w-full"
             classList={{ "motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out": !dragging() }}
@@ -111,21 +122,34 @@ export function DailySpendTarget(props: {
       <span class="col-start-2 row-start-1 whitespace-nowrap rounded-full bg-forest/10 px-2 py-1 font-outfit text-[11px] font-semibold text-forest tabular-nums sm:bg-white/15 sm:text-cream">
         {props.remainingDays} {props.remainingDays === 1 ? "day" : "days"} left
       </span>
-      <div class="col-span-2 flex gap-1 rounded-lg bg-forest/5 p-0.5 sm:bg-white/10" role="group" aria-label="Daily spend target mode">
-        <For each={modes}>
-          {item => (
-            <button
-              type="button"
-              aria-pressed={mode() === item.value}
-              class="min-h-8 flex-1 cursor-pointer rounded-md px-1 text-[10px] font-semibold text-forest transition-colors aria-pressed:bg-white aria-pressed:shadow-xs focus-visible:ring-2 focus-visible:ring-spring sm:text-cream sm:aria-pressed:text-forest"
-              onClick={event => {
-                if (!suppressClick || event.detail === 0) chooseMode(item.value);
-              }}
-            >
-              {item.label}
-            </button>
-          )}
-        </For>
+      <div class="col-span-2 flex items-center justify-between gap-2">
+        <span class="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wider text-forest/65 sm:text-sage/80">
+          {currentModeLabel()}
+        </span>
+        <div class="flex items-center gap-0.5" role="group" aria-label="Daily spend target mode">
+          <For each={modes}>
+            {item => (
+              <button
+                type="button"
+                aria-label={item.label}
+                aria-pressed={mode() === item.value}
+                class="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-spring"
+                onClick={event => {
+                  if (!suppressClick || event.detail === 0) chooseMode(item.value);
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  class="block h-1.5 w-1.5 rounded-full transition-all motion-safe:duration-200"
+                  classList={{
+                    "scale-125 bg-forest sm:bg-cream": mode() === item.value,
+                    "bg-forest/25 sm:bg-white/30": mode() !== item.value,
+                  }}
+                />
+              </button>
+            )}
+          </For>
+        </div>
       </div>
     </section>
   );
