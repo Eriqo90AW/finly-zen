@@ -52,12 +52,12 @@ describe("plannerLedger", () => {
     const txs: Transaction[] = [
       makeTx({ id: "inc-1", type: "income", category: "Salary", name: "Payday", amount: 11000000, date: "2026-11-25T09:00:00" }),
       makeTx({ id: "inc-2", type: "income", category: "Bonus", name: "Bonus", amount: 3000000, date: "2026-12-01T09:00:00" }),
-      makeTx({ id: "inc-transfer", type: "income", category: "Debt", name: "Transfer from BCA", amount: 5000000, isRecurring: true, date: "2026-12-03T09:00:00" }),
+      makeTx({ id: "inc-transfer", type: "income", category: "Internal", name: "Transfer from BCA", amount: 5000000, isRecurring: true, date: "2026-12-03T09:00:00" }),
       makeTx({ id: "exp-1", type: "expense", category: "Housing", name: "Kos KS 830", amount: 2000000, isRecurring: true, date: "2026-12-02T09:00:00" }),
       makeTx({ id: "exp-2", type: "expense", category: "Food", name: "Lunch", amount: 500000, date: "2026-12-04T12:00:00" }),
       makeTx({ id: "exp-3", type: "expense", category: "Food", name: "Dinner", amount: 250000, date: "2026-12-05T19:00:00" }),
       makeTx({ id: "exp-debt-nonrec", type: "expense", category: "Debt", name: "Card installment", amount: 1500000, isRecurring: false, date: "2026-12-06T10:00:00" }),
-      makeTx({ id: "exp-transfer", type: "expense", category: "Debt", name: "Transfer to Jago", amount: 5000000, isRecurring: true, date: "2026-12-03T09:00:00" }),
+      makeTx({ id: "exp-transfer", type: "expense", category: "Internal", name: "Transfer to Jago", amount: 5000000, isRecurring: true, date: "2026-12-03T09:00:00" }),
       makeTx({ id: "outside", type: "expense", category: "Food", name: "Outside", amount: 999000, date: "2026-11-20T23:59:59" }),
     ];
 
@@ -93,7 +93,8 @@ describe("plannerLedger", () => {
         makeTx({ ...income, category: "Bonus", amount: 75 }),
         makeTx({ ...income, category: "Transfer", date: "2026-12-21T00:00:00" }),
         makeTx({ category: "Transfer", amount: 175 }),
-        makeTx({ ...income, category: "Debt", isRecurring: true, amount: 400 }),
+        makeTx({ category: "Internal", amount: 200, isRecurring: true }),
+        makeTx({ ...income, category: "Internal", amount: 200 }),
       ],
       { start: "2026-11-21", end: "2026-12-20" },
       defaultScalarSettings,

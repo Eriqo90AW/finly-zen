@@ -75,6 +75,8 @@ export const HeroCard = (props: HeroCardProps) => {
 
   const activeStats = createMemo(() => allStats()[activeIndex()] || allStats()[0]);
 
+  const hasSpendTarget = () => activeStats().dailySpendToZero !== null;
+
   // Count up animation for the active big numeral
   createEffect(() => {
     const target = activeStats().net;
@@ -138,7 +140,8 @@ export const HeroCard = (props: HeroCardProps) => {
   let isDragging = false;
 
   const handleMouseDown = (e: MouseEvent) => {
-    if ((e.target as HTMLElement).closest("button")) return;
+    isDragging = false;
+    if (e.target instanceof Element && e.target.closest("button, [data-spend-target]")) return;
     mouseStartX = e.clientX;
     isDragging = true;
   };
@@ -146,6 +149,7 @@ export const HeroCard = (props: HeroCardProps) => {
   const handleMouseUp = (e: MouseEvent) => {
     if (!isDragging) return;
     isDragging = false;
+    if (e.target instanceof Element && e.target.closest("[data-spend-target]")) return;
     const deltaX = e.clientX - mouseStartX;
     if (deltaX < -40) {
       scrollRight();
@@ -205,7 +209,8 @@ export const HeroCard = (props: HeroCardProps) => {
         <button
           type="button"
           onClick={scrollRight}
-          class="cursor-pointer absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/80 backdrop-blur shadow-sm flex items-center justify-center text-forest z-30 opacity-0 group-hover:opacity-100 transition-all duration-300 hover:bg-white hover:scale-110"
+          class="cursor-pointer absolute right-2 sm:right-3 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/80 backdrop-blur shadow-sm flex items-center justify-center text-forest z-30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:bg-white hover:scale-110"
+          classList={{ "bottom-3": hasSpendTarget(), "top-1/2 -translate-y-1/2": !hasSpendTarget() }}
         >
           <span class="material-icons text-sm sm:text-base">chevron_right</span>
         </button>

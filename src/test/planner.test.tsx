@@ -169,11 +169,11 @@ const sampleLedgerTransactions: Transaction[] = [
     note: "",
     isRecurring: true,
   },
-  // Inter-account transfers (Debt + isRecurring: true) must be excluded everywhere
+  // Inter-account transfers (Internal) must be excluded everywhere
   {
     id: "tx-transfer-out",
     amount: 1000000,
-    category: "Debt",
+    category: "Internal",
     name: "Transfer to Jago",
     accountName: "BCA",
     type: "expense",
@@ -184,7 +184,7 @@ const sampleLedgerTransactions: Transaction[] = [
   {
     id: "tx-transfer-in",
     amount: 1000000,
-    category: "Debt",
+    category: "Internal",
     name: "Transfer from BCA",
     accountName: "Jago",
     type: "income",
@@ -340,7 +340,7 @@ it("connects monthly cash flow to live transactions and updates when TopBar peri
   expect(within(cashSection).getByText("21 Nov 2026 – 20 Dec 2026")).toBeVisible();
 
   const cashChart = within(within(cashSection).getByRole("figure"));
-  // Income = 11M + 3M = 14M; Expenses = 2M + 1.5M + 0.5M + 2M = 6M (excludes 1M Debt transfers); Reserve = 0; Surplus = 8M
+  // Income = 11M + 3M = 14M; Expenses = 2M + 1.5M + 0.5M + 2M = 6M (excludes 1M Internal transfers); Reserve = 0; Surplus = 8M
   expect(cashChart.getByText("Rp14.000.000")).toBeVisible();
   expect(cashChart.getAllByText("Rp6.000.000")).toHaveLength(2);
   expect(cashChart.getAllByText("Rp8.000.000")).toHaveLength(2);
@@ -490,7 +490,7 @@ it("syncs recurring bills from DB transactions, saves local bill meta, and suppo
   fireEvent.click(summary);
 
   const table = within(billsSection.getByRole("table"));
-  // Synced bills exclude Debt transfers ("Transfer to Jago") and show no Synced badge
+  // Synced bills exclude Internal transfers ("Transfer to Jago") and show no Synced badge
   expect(table.queryByText("Transfer to Jago")).toBeNull();
   expect(table.queryByText("Synced")).toBeNull();
 
@@ -1054,7 +1054,7 @@ it("reconciles yearly actuals with the table and keeps the monthly checklist on 
   const total = within(table.getByRole("row", { name: /Annual total/ }));
   expect(total.getByText("Rp14.000.000")).toBeVisible();
   const allExpenses = sampleLedgerTransactions
-    .filter(tx => tx.type === "expense" && !(tx.category === "Debt" && tx.isRecurring))
+    .filter(tx => tx.type === "expense" && tx.category !== "Internal")
     .reduce((sum, tx) => sum + tx.amount, 0);
   expect(total.getByText(`Rp${allExpenses.toLocaleString("id-ID")}`)).toBeVisible();
   expect(yearly.getByText("Income versus expenses")).toBeVisible();

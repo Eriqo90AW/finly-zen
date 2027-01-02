@@ -1,7 +1,7 @@
 import type { DatePeriod, Transaction } from "../../../types";
 import { getYearPeriodRanges, isDateInRange } from "../../../utils/date";
 import { groupTransactionsByCategory } from "../../../utils/plannerLedger";
-import { isSpendingTransfer } from "../../../utils/transferUtils";
+import { isTransferTransaction } from "../../../utils/transferUtils";
 
 function getTotals(income: number, expenses: number) {
   const net = income - expenses;
@@ -16,7 +16,7 @@ export function aggregateYearlyLedger(
   const ranges = getYearPeriodRanges(year, breakdown);
   const range = { start: ranges[0].start, end: ranges[11].end };
   const actual = transactions.filter(transaction =>
-    !isSpendingTransfer(transaction) &&
+    !isTransferTransaction(transaction) &&
     Number.isFinite(transaction.amount) &&
     isDateInRange(transaction.date, range.start, range.end),
   );

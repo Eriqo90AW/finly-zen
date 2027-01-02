@@ -33,17 +33,16 @@ describe("yearly ledger", () => {
     const { start, end } = empty.range;
     const report = aggregateYearlyLedger([
       row(start, { type: "income", amount: 200, category: "Salary" }),
-      row(end, { isRecurring: true }),
+      row(end, { isRecurring: true, category: "Transfer" }),
       row(new Date(start.getTime() - 1), { amount: 999 }),
       row(new Date(end.getTime() + 1), { amount: 999 }),
-      row(start, { category: "Transfer", amount: 999 }),
-      row(end, { category: "Debt", isRecurring: true, amount: 999 }),
+      row(start, { category: "Internal", amount: 999 }),
     ], 2027, mode);
     expect(report.totals).toEqual({ income: 200, expenses: 50, net: 150, savingsRate: 0.75 });
     expect(report.periods[0].income).toBe(200);
     expect(report.periods[11].expenses).toBe(50);
     expect(report.periods[11].savingsRate).toBeNull();
-    expect(report.expenseCategories).toMatchObject([{ label: "Bills", amount: 50 }]);
+    expect(report.expenseCategories).toMatchObject([{ label: "Transfer", amount: 50 }]);
     expect(report.incomeCategories).toMatchObject([{ label: "Salary", amount: 200 }]);
   });
 

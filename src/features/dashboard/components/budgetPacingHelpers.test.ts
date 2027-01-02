@@ -21,7 +21,7 @@ it.each([
   expect(data[days - 1].target).toBe(budget);
 });
 
-it("counts recurring and non-recurring expenses while excluding income and transfers", () => {
+it("counts recurring and non-recurring expenses while excluding income and internal transfers", () => {
   const date = new Date(2020, 3, 1, 12);
   const base: Transaction = {
     id: "1", name: "Bill", type: "expense", amount: 100, date: date.toISOString(),
@@ -32,7 +32,8 @@ it("counts recurring and non-recurring expenses while excluding income and trans
     { ...base, id: "3", category: "Debt", isRecurring: true },
     { ...base, id: "4", category: "Transfer" },
     { ...base, id: "5", type: "income" },
+    { ...base, id: "6", category: "Internal" },
   ], date.toISOString(), "1-30", 10_000_000);
-  expect(result[0].actual).toBe(200);
+  expect(result[0].actual).toBe(400);
   expect(result.at(-1)?.target).toBe(10_000_000);
 });

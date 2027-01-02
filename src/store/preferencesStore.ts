@@ -5,7 +5,9 @@ import {
   fetchUserPreferences,
   initializeAndLoadUserPreferences,
   patchUserPreferences,
+  readPendingDailySpendMode,
   readPreferencesCache,
+  writePendingDailySpendMode,
   writePreferencesCache,
 } from "../data/userPreferencesData";
 import {
@@ -69,6 +71,16 @@ function applyPatchToPreferences(
   };
 }
 
+function resolveDailySpendMode(userId: string, prefs: UserPreferences): UserPreferences {
+  const mode = readPendingDailySpendMode(userId);
+  if (!mode) return prefs;
+  if (mode === prefs.uiPrefs.dailySpendTargetMode) {
+    writePendingDailySpendMode(userId);
+    return prefs;
+  }
+  return applyPatchToPreferences(prefs, { uiPrefs: { dailySpendTargetMode: mode } });
+}
+
 function mergePreferencePatch(
   a: UserPreferencesPatch | null,
   b: UserPreferencesPatch | null,
@@ -107,9 +119,10 @@ export async function flushPendingPreferences(): Promise<void> {
       const serverPrefs = await patchUserPreferences(patchToSend);
       if (activeUserId !== targetUserId) return;
 
+      const confirmed = resolveDailySpendMode(targetUserId, serverPrefs);
       const resolved = pendingPatch
-        ? applyPatchToPreferences(serverPrefs, pendingPatch)
-        : serverPrefs;
+        ? applyPatchToPreferences(confirmed, pendingPatch)
+        : confirmed;
 
       setPreferencesState("prefs", reconcile(resolved));
       setPreferencesState("error", null);
@@ -153,9 +166,14 @@ export async function loadUserPreferences(
   setPreferencesState("error", null);
 
   const cached = readPreferencesCache(userId);
-  if (cached) {
-    setPreferencesState("prefs", reconcile(cached));
-    onHydrate?.(cached);
+  const pendingMode = readPendingDailySpendMode(userId);
+  if (cached || pendingMode) {
+    const base = cached ?? createDefaultUserPreferences();
+    const restored = pendingMode
+      ? applyPatchToPreferences(base, { uiPrefs: { dailySpendTargetMode: pendingMode } })
+      : base;
+    setPreferencesState("prefs", reconcile(restored));
+    onHydrate?.(restored);
   }
 
   try {
@@ -165,9 +183,10 @@ export async function loadUserPreferences(
 
     clearLegacyUnscopedPreferenceKeys();
 
+    const confirmed = resolveDailySpendMode(userId, serverPrefs);
     const merged = sessionPatchDuringLoad
-      ? applyPatchToPreferences(serverPrefs, sessionPatchDuringLoad)
-      : serverPrefs;
+      ? applyPatchToPreferences(confirmed, sessionPatchDuringLoad)
+      : confirmed;
     sessionPatchDuringLoad = null;
 
     setPreferencesState("prefs", reconcile(merged));
@@ -176,6 +195,10 @@ export async function loadUserPreferences(
     setPreferencesState("lastSyncedAt", Date.now());
     writePreferencesCache(userId, merged);
     onHydrate?.(merged);
+    if (pendingMode && readPendingDailySpendMode(userId) === pendingMode && !pendingPatch && !inFlightFlush) {
+      pendingPatch = { uiPrefs: { dailySpendTargetMode: pendingMode } };
+      void flushPendingPreferences();
+    }
   } catch (err) {
     if (activeUserId !== userId || loadSeq !== currentLoad) return;
     sessionPatchDuringLoad = null;
@@ -217,11 +240,12 @@ export async function refreshUserPreferences(
       return;
     }
 
-    setPreferencesState("prefs", reconcile(latest));
+    const resolved = resolveDailySpendMode(userId, latest);
+    setPreferencesState("prefs", reconcile(resolved));
     setPreferencesState("error", null);
     setPreferencesState("lastSyncedAt", Date.now());
-    writePreferencesCache(userId, latest);
-    onHydrate?.(latest);
+    writePreferencesCache(userId, resolved);
+    onHydrate?.(resolved);
   } catch (err) {
     if (activeUserId === userId) {
       setPreferencesState("error", getErrorMessage(err));
@@ -235,6 +259,8 @@ export function updateUserPreferences(patch: UserPreferencesPatch): void {
 
   if (!activeUserId) return;
 
+  const mode = patch.uiPrefs?.dailySpendTargetMode;
+  if (mode) writePendingDailySpendMode(activeUserId, mode);
   writePreferencesCache(activeUserId, nextPrefs);
   pendingPatch = mergePreferencePatch(pendingPatch, patch);
   if (preferencesState.loading) {

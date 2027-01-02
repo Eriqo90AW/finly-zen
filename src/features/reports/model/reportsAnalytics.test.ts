@@ -39,8 +39,8 @@ describe("reportsAnalytics", () => {
     tx({ id: "a2", name: "Starbucks", category: "Food", type: "expense", amount: 1_500_000, date: "2026-04-08T10:00:00" }),
     tx({ id: "a3", name: "starbucks", category: "Food", type: "expense", amount: 500_000, date: "2026-04-14T10:00:00" }),
     tx({ id: "a4", name: "Rent", category: "Bills", type: "expense", amount: 3_000_000, isRecurring: true, date: "2026-04-02T10:00:00", accountId: "acc-2", accountName: "Jago" }),
-    // Transfer (Debt + isRecurring) -> must be excluded
-    tx({ id: "a5", name: "Transfer to Jago", category: "Debt", isRecurring: true, type: "expense", amount: 2_500_000, date: "2026-04-06T10:00:00" }),
+    // Internal transfer is excluded
+    tx({ id: "a5", name: "Transfer to Jago", category: "Internal", isRecurring: true, type: "expense", amount: 2_500_000, date: "2026-04-06T10:00:00" }),
   ];
 
   it("builds trailing monthly series and MoM KPIs while excluding transfers", () => {

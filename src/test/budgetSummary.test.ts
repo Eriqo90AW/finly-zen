@@ -8,7 +8,7 @@ describe("budget summary", () => {
     expect(result).toEqual([{name: "Food", spent: 30, limit: 100}, {name: "Books", spent: 10, limit: null}]);
   });
   it("includes all accounts when none is selected and excludes recurring debt transfers", () => {
-    const transfer = { ...tx("3", "2026-10-25T12:00:00", "Debt", 100, "a"), isRecurring: true };
+    const transfer = { ...tx("3", "2026-10-25T12:00:00", "Internal", 100, "a"), isRecurring: true };
     const result = summarizeBudgets([tx("1", "2026-10-23T12:00:00", "Food", 30, "a"), tx("2", "2026-10-24T12:00:00", "food", 40, "b"), transfer], [{category: "Food", limit: 0}], new Date(2026,9,1), new Date(2026,10,1), "");
     expect(result).toEqual([{name: "Food", spent: 70, limit: null}]);
   });

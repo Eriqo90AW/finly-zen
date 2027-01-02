@@ -70,7 +70,6 @@ export function extractUniqueCategories(
   for (const t of transactions) {
     if (
       t.category &&
-      t.category.toLowerCase() !== "debt" &&
       !map.has(t.category)
     ) {
       map.set(t.category, {

@@ -28,22 +28,21 @@ export const EXPENSE_SUGGESTIONS = [
   "Indomaret",
 ];
 
-// Exclude 'Debt' and 'income' appropriately.
-// Income allows 'Income' + 'Transfer'; expense allows everything except 'Income'/'Debt'.
+// Income and expense entries can both use Internal.
 export function filterCategoriesByType(
   categories: Category[],
   type: DrawerTransactionType,
 ): Category[] {
   if (type === "income") {
     return categories.filter((c) => {
-      const n = c.name.toLowerCase();
-      return n === "income" || n === "transfer";
+      const n = c.name.trim().toLowerCase();
+      return n === "income" || n === "transfer" || n === "internal";
     });
   }
-  return categories.filter(
-    (c) =>
-      c.name.toLowerCase() !== "income" && c.name.toLowerCase() !== "debt",
-  );
+  return categories.filter((c) => {
+    const n = c.name.trim().toLowerCase();
+    return n !== "income";
+  });
 }
 
 export function pickDefaultCategoryId(
@@ -55,31 +54,30 @@ export function pickDefaultCategoryId(
 
   const currentCatName = categories
     .find((c) => c.id === currentCategoryId)
-    ?.name.toLowerCase();
+    ?.name.trim()
+    .toLowerCase();
 
   if (type === "income") {
     if (
       !currentCategoryId ||
-      (currentCatName !== "income" && currentCatName !== "transfer")
+      (currentCatName !== "income" &&
+        currentCatName !== "transfer" &&
+        currentCatName !== "internal")
     ) {
       const incomeCat = categories.find(
-        (c) => c.name.toLowerCase() === "income",
+        (c) => c.name.trim().toLowerCase() === "income",
       );
       return incomeCat ? incomeCat.id : null;
     }
     return null;
   }
 
-  if (
-    !currentCategoryId ||
-    currentCatName === "income" ||
-    currentCatName === "debt"
-  ) {
+  if (!currentCategoryId || currentCatName === "income") {
     const foodCat = categories.find((c) => c.name.toLowerCase() === "food");
     if (foodCat) return foodCat.id;
     const firstExpense = categories.find(
       (c) =>
-        c.name.toLowerCase() !== "income" && c.name.toLowerCase() !== "debt",
+        c.name.trim().toLowerCase() !== "income",
     );
     return firstExpense ? firstExpense.id : null;
   }

@@ -1,5 +1,5 @@
 import { getDateRange } from "../../../utils/date";
-import { isSpendingTransfer } from "../../../utils/transferUtils";
+import { isTransferTransaction } from "../../../utils/transferUtils";
 import type { DatePeriod, Transaction } from "../../../types";
 
 export interface BudgetPacingPoint {
@@ -53,7 +53,7 @@ export const buildBudgetPacingData = (
       });
 
       const dailyExpense = dayTransactions.reduce((acc, t) => {
-        if (t.type === "expense" && !isSpendingTransfer(t)) {
+        if (t.type === "expense" && !isTransferTransaction(t)) {
           return acc + t.amount;
         }
         return acc;

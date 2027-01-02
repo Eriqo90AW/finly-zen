@@ -46,7 +46,6 @@ export const computeCategoryTargets = (
   ]);
 
   return Array.from(allCategories)
-    .filter((cat) => cat.toLowerCase() !== "debt")
     .map((cat) => {
       const budgetObj = budgets.find(
         (b) => b.category.toLowerCase() === cat.toLowerCase(),

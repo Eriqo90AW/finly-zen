@@ -1,7 +1,25 @@
 import { supabase } from "../lib/supabase";
 import { formatHexColor } from "../utils/format";
+import { isTransferTransaction } from "../utils/transferUtils";
 import { getAccounts, getCategories } from "./expenseAccountsData";
 import type { AddTransferParams, TransferRecord } from "../types";
+
+interface TransferHistoryRow {
+  transaction_id: string;
+  amount: number;
+  category_name?: string | null;
+  transaction_name?: string | null;
+  account_id?: string;
+  account_name: string;
+  account_color?: string | null;
+  transaction_type?: string | null;
+  created_at: string;
+  note?: string | null;
+  is_recurring?: boolean | null;
+}
+
+const normalizeCategoryName = (name?: string | null) =>
+  (name || "").trim().toLowerCase();
 
 export async function addTransfer(
   params: AddTransferParams,
@@ -16,13 +34,13 @@ export async function addTransfer(
     }
 
     const categories = await getCategories();
-    const debtCategory = categories.find(
-      (c) => c.name.toLowerCase() === "debt",
+    const internalCategory = categories.find(
+      (c) => normalizeCategoryName(c.name) === "internal",
     );
 
-    if (!debtCategory) {
+    if (!internalCategory) {
       throw new Error(
-        "Debt category not found in database for inter-account transfer",
+        "Internal category not found in database for inter-account transfer",
       );
     }
 
@@ -36,7 +54,7 @@ export async function addTransfer(
       name: `Transfer to ${toAccount.name}`,
       type: "expense",
       amount: params.amount,
-      category_id: debtCategory.id,
+      category_id: internalCategory.id,
       note: params.note || `Inter-account transfer to ${toAccount.name}`,
       is_recurring: true,
       created_at: timestamp,
@@ -48,7 +66,7 @@ export async function addTransfer(
       name: `Transfer from ${fromAccount.name}`,
       type: "income",
       amount: params.amount,
-      category_id: debtCategory.id,
+      category_id: internalCategory.id,
       note: params.note || `Inter-account transfer from ${fromAccount.name}`,
       is_recurring: true,
       created_at: timestamp,
@@ -84,14 +102,14 @@ export async function getTransferHistory(): Promise<TransferRecord[]> {
       return [];
     }
 
-    const debtTransactions = (data || []).filter(
-      (t) => t.category_name?.toLowerCase() === "debt",
+    const transferRows = ((data || []) as TransferHistoryRow[]).filter(
+      (row) => row.is_recurring && isTransferTransaction(row),
     );
 
-    const expenses = debtTransactions.filter(
+    const expenses = transferRows.filter(
       (t) => t.transaction_type === "expense",
     );
-    const incomes = debtTransactions.filter(
+    const incomes = transferRows.filter(
       (t) => t.transaction_type === "income",
     );
 
@@ -100,70 +118,31 @@ export async function getTransferHistory(): Promise<TransferRecord[]> {
 
     for (const exp of expenses) {
       const expTime = new Date(exp.created_at).getTime();
-      const matchedInc = incomes.find((inc) => {
-        if (matchedIncomeIds.has(inc.transaction_id)) return false;
-        if (inc.amount !== exp.amount) return false;
-        const incTime = new Date(inc.created_at).getTime();
-        return Math.abs(expTime - incTime) < 5000;
-      });
+      // The transfer form writes both legs with the same timestamp.
+      const matchedInc = incomes.find((inc) =>
+        !matchedIncomeIds.has(inc.transaction_id) &&
+        inc.amount === exp.amount &&
+        new Date(inc.created_at).getTime() === expTime &&
+        exp.account_id !== inc.account_id &&
+        exp.transaction_name?.startsWith("Transfer to ") &&
+        inc.transaction_name?.startsWith("Transfer from "),
+      );
+      if (!matchedInc) continue;
 
-      if (matchedInc) {
-        matchedIncomeIds.add(matchedInc.transaction_id);
-        records.push({
-          id: exp.transaction_id,
-          transactionIds: [exp.transaction_id, matchedInc.transaction_id],
-          fromAccountId: exp.account_id,
-          fromAccountName: exp.account_name,
-          fromAccountColor: formatHexColor(exp.account_color),
-          toAccountId: matchedInc.account_id,
-          toAccountName: matchedInc.account_name,
-          toAccountColor: formatHexColor(matchedInc.account_color),
-          amount: exp.amount,
-          date: exp.created_at,
-          note: exp.note,
-          isRecurring: exp.is_recurring,
-        });
-      } else {
-        let toName = "Unknown Account";
-        const match = exp.transaction_name?.match(/Transfer to (.+)/i);
-        if (match?.[1]) {
-          toName = match[1].trim();
-        }
-
-        records.push({
-          id: exp.transaction_id,
-          transactionIds: [exp.transaction_id],
-          fromAccountId: exp.account_id,
-          fromAccountName: exp.account_name,
-          fromAccountColor: formatHexColor(exp.account_color),
-          toAccountName: toName,
-          amount: exp.amount,
-          date: exp.created_at,
-          note: exp.note,
-          isRecurring: exp.is_recurring,
-        });
-      }
-    }
-
-    for (const inc of incomes) {
-      if (matchedIncomeIds.has(inc.transaction_id)) continue;
-      let fromName = "Unknown Account";
-      const match = inc.transaction_name?.match(/Transfer from (.+)/i);
-      if (match?.[1]) {
-        fromName = match[1].trim();
-      }
-
+      matchedIncomeIds.add(matchedInc.transaction_id);
       records.push({
-        id: inc.transaction_id,
-        transactionIds: [inc.transaction_id],
-        fromAccountName: fromName,
-        toAccountId: inc.account_id,
-        toAccountName: inc.account_name,
-        toAccountColor: formatHexColor(inc.account_color),
-        amount: inc.amount,
-        date: inc.created_at,
-        note: inc.note,
-        isRecurring: inc.is_recurring,
+        id: exp.transaction_id,
+        transactionIds: [exp.transaction_id, matchedInc.transaction_id],
+        fromAccountId: exp.account_id,
+        fromAccountName: exp.account_name,
+        fromAccountColor: formatHexColor(exp.account_color),
+        toAccountId: matchedInc.account_id,
+        toAccountName: matchedInc.account_name,
+        toAccountColor: formatHexColor(matchedInc.account_color),
+        amount: exp.amount,
+        date: exp.created_at,
+        note: exp.note ?? undefined,
+        isRecurring: Boolean(exp.is_recurring),
       });
     }
 

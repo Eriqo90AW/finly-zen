@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { writePreferencesCache } from "../data/userPreferencesData";
+import { readPendingDailySpendMode, writePreferencesCache } from "../data/userPreferencesData";
 import { createDefaultUserPreferences } from "../lib/preferencesValidation";
 import { supabase } from "../lib/supabase";
 import { setDatePeriod, setMonthlyLimit, state } from "./index";
@@ -174,6 +174,45 @@ describe("preferencesStore", () => {
         },
       },
     });
+  });
+
+  it("keeps the daily spend mode through a stale server response and a page reload", async () => {
+    const staleRow = {
+      monthly_limit: 10_000_000,
+      user_name: "User",
+      date_period: "1-30",
+      currency_view: "IDR",
+      active_portfolio_id: null,
+      ui_prefs: {},
+    };
+    mockSelectRow(staleRow);
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: staleRow, error: null } as unknown as RpcResolved);
+
+    await loadUserPreferences("user-a");
+    updateUserPreferences({ uiPrefs: { dailySpendTargetMode: "remaining-balance" } });
+    await flushPendingPreferences();
+    expect(preferencesState.prefs.uiPrefs.dailySpendTargetMode).toBe("remaining-balance");
+
+    updateUserPreferences({ uiPrefs: { dailySpendTargetMode: "fixed-budget" } });
+    updateUserPreferences({ uiPrefs: { dailySpendTargetMode: "remaining-balance" } });
+    resetPreferencesState();
+    const reloading = loadUserPreferences("user-a");
+    expect(preferencesState.prefs.uiPrefs.dailySpendTargetMode).toBe("remaining-balance");
+    await reloading;
+    await flushPendingPreferences();
+    expect(preferencesState.prefs.uiPrefs.dailySpendTargetMode).toBe("remaining-balance");
+    expect(readPendingDailySpendMode("user-a")).toBe("remaining-balance");
+    expect(readPendingDailySpendMode("user-b")).toBeUndefined();
+
+    vi.mocked(supabase.rpc).mockResolvedValue({
+      data: { ...staleRow, ui_prefs: { dailySpendTargetMode: "remaining-balance" } },
+      error: null,
+    } as unknown as RpcResolved);
+    resetPreferencesState();
+    await loadUserPreferences("user-a");
+    await flushPendingPreferences();
+    expect(readPendingDailySpendMode("user-a")).toBeUndefined();
+    expect(preferencesState.prefs.uiPrefs.dailySpendTargetMode).toBe("remaining-balance");
   });
 
   it("throttles refreshUserPreferences for 30s and flushes on demand", async () => {

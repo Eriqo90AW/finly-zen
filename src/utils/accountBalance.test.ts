@@ -34,19 +34,19 @@ describe("computePeriodAccountBalances", () => {
       makeTx({ id: "4", type: "expense", amount: 500_000, date: "2026-04-05T09:00:00", accountId: "acc-jago", accountName: "Jago" }),
       // Inside 25-25 (Mar 26 - Apr 25) and 21-20, outside 1-30
       makeTx({ id: "7", type: "income", amount: 300_000, date: "2026-03-28T09:00:00", accountId: "acc-cash", accountName: "Cash" }),
-      // Transfer inside period (Debt + isRecurring) -> must be excluded like HeroCard
-      makeTx({ id: "5", type: "expense", amount: 1_000_000, category: "Debt", isRecurring: true, name: "Transfer to Jago", date: "2026-04-11T09:00:00", accountId: "acc-bca", accountName: "BCA" }),
+      // A recurring Debt expense reduces the individual account balance
+      makeTx({ id: "5", type: "expense", amount: 1_000_000, category: "Debt", isRecurring: true, name: "Loan payment", date: "2026-04-11T09:00:00", accountId: "acc-bca", accountName: "BCA" }),
       // Outside all April periods (Feb 2026)
       makeTx({ id: "6", type: "income", amount: 9_000_000, date: "2026-02-15T09:00:00", accountId: "acc-bca", accountName: "BCA" }),
     ];
 
     const monthly = computePeriodAccountBalances(accounts, txs, currentMonth, "1-30");
-    expect(monthly.find((a) => a.id === "acc-bca")?.balance).toBe(3_800_000);
+    expect(monthly.find((a) => a.id === "acc-bca")?.balance).toBe(2_800_000);
     expect(monthly.find((a) => a.id === "acc-jago")?.balance).toBe(-500_000);
     expect(monthly.find((a) => a.id === "acc-cash")?.balance).toBe(0);
 
     const payroll21 = computePeriodAccountBalances(accounts, txs, currentMonth, "21-20");
-    expect(payroll21.find((a) => a.id === "acc-bca")?.balance).toBe(3_800_000);
+    expect(payroll21.find((a) => a.id === "acc-bca")?.balance).toBe(2_800_000);
     expect(payroll21.find((a) => a.id === "acc-jago")?.balance).toBe(1_500_000);
     expect(payroll21.find((a) => a.id === "acc-cash")?.balance).toBe(300_000);
 

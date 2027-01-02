@@ -43,18 +43,19 @@ export const DashboardPage = () => {
     return true;
   }
 
-  // Filtered transactions for the selected period (excludes internal transfers)
-  const monthlyTransactions = createMemo(() => {
+  const periodTransactions = createMemo(() => {
     const data = transactions() || [];
     const { start, end } = period();
 
-    return data.filter((t) => {
-      const inDate = isDateInRange(t.date, start, end);
-      if (!inDate) return false;
-      if (isTransferTransaction(t)) return false;
-      return true;
-    });
+    return data.filter((t) =>
+      isDateInRange(t.date, start, end),
+    );
   });
+
+  // Keep manually categorized Internal entries editable in Recent Transactions.
+  const monthlyTransactions = createMemo(() =>
+    periodTransactions().filter((t) => !isTransferTransaction(t)),
+  );
 
   // All transactions filtered for non-transfers (used for multi-period charts like DailySpendChart)
   const allFilteredTransactions = createMemo(() => {
@@ -65,8 +66,8 @@ export const DashboardPage = () => {
   // Further filter by selected account for RecentTransactions
   const accountFilteredTransactions = createMemo(() => {
     const selected = state.ui.selectedAccount;
-    if (!selected) return monthlyTransactions();
-    return monthlyTransactions().filter((t) => t.accountName === selected);
+    if (!selected) return periodTransactions();
+    return periodTransactions().filter((t) => t.accountName === selected);
   });
 
   return (

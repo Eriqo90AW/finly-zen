@@ -12,7 +12,7 @@ import {
   parseCachedUserPreferences,
   parseUserPreferencesRow,
 } from "../lib/preferencesValidation";
-import type { UserPreferences, UserPreferencesPatch } from "../types/preferences";
+import type { DailySpendTargetMode, UserPreferences, UserPreferencesPatch } from "../types/preferences";
 
 const PREFS_CACHE_PREFIX = "finly_user_prefs_v1_";
 const LEGACY_STATE_PREFIX = "finly_zen_state_";
@@ -143,6 +143,24 @@ function safeGetItem(key: string): string | null {
     return localStorage.getItem(key);
   } catch {
     return null;
+  }
+}
+
+const DAILY_SPEND_MODE_PREFIX = "finly_pending_daily_spend_mode_";
+const DailySpendModeSchema = z.enum(["fixed-budget", "remaining-balance"]);
+
+export function readPendingDailySpendMode(userId: string): DailySpendTargetMode | undefined {
+  const parsed = DailySpendModeSchema.safeParse(safeGetItem(DAILY_SPEND_MODE_PREFIX + userId));
+  return parsed.success ? parsed.data : undefined;
+}
+
+export function writePendingDailySpendMode(userId: string, mode?: DailySpendTargetMode): void {
+  try {
+    const key = DAILY_SPEND_MODE_PREFIX + userId;
+    if (mode) localStorage.setItem(key, mode);
+    else localStorage.removeItem(key);
+  } catch {
+    // Keep using the in-memory preference if browser storage is unavailable.
   }
 }
 

@@ -1,11 +1,10 @@
 import type { Transaction } from "../../../types";
 import { normalizeBillKey } from "../../../utils/plannerLedger";
-import { isSpendingTransfer } from "../../../utils/transferUtils";
+import { isTransferTransaction } from "../../../utils/transferUtils";
 
 function eligible(transaction: Transaction, now: number) {
   return transaction.type === "expense" &&
-    !isSpendingTransfer(transaction) &&
-    transaction.category.trim().toLowerCase() !== "debt" &&
+    !isTransferTransaction(transaction) &&
     new Date(transaction.date).getTime() <= now;
 }
 

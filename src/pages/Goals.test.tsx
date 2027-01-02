@@ -99,7 +99,7 @@ describe("Goals page", () => {
       {
         id: "tx-transfer",
         name: "Transfer out",
-        category: "Debt",
+        category: "Internal",
         isRecurring: true,
         amount: 1_000_000,
         type: "expense",
@@ -126,8 +126,8 @@ describe("Goals page", () => {
     fireEvent.click(waterBtn);
 
     await waitFor(() => {
-      // Period balance = 4,000,000 - 500,000 = Rp 3.500.000 (transfer & Feb tx excluded)
-      expect(screen.getByText(/Rp\s*3\.500\.000/)).toBeTruthy();
+      // Period balance = 4,000,000 - 500,000 - 1,000,000 = Rp 2.500.000
+      expect(screen.getByText(/Rp\s*2\.500\.000/)).toBeTruthy();
     });
 
     result.unmount();
